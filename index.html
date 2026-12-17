@@ -28,6 +28,8 @@
         --green-soft: #e2f2e8;
         --red: #b3261e;
         --red-soft: #fbe9e7;
+        --danger-bg: #b3261e;
+        --danger-ink: #ffffff;
         --radius: 16px;
         --shadow: 0 1px 2px rgba(34, 26, 20, .06), 0 8px 24px -12px rgba(34, 26, 20, .18);
       }
@@ -49,6 +51,8 @@
           --green-soft: #173326;
           --red: #f28b82;
           --red-soft: #3a1d1a;
+          --danger-bg: #c93a32;
+          --danger-ink: #ffffff;
           --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.6);
         }
       }
@@ -114,10 +118,18 @@
         padding: 22px 16px 48px;
         display: grid; gap: 18px;
         grid-template-columns: 1fr;
+        grid-template-areas: "form" "results" "expenses";
         align-items: start;
       }
+      .col-form { grid-area: form; }
+      .col-results { grid-area: results; }
+      .col-expenses { grid-area: expenses; }
       @media (min-width: 900px) {
-        .wrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); padding: 28px 20px 64px; }
+        .wrap {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+          grid-template-areas: "form results" "expenses results";
+          padding: 28px 20px 64px;
+        }
         .col-results { position: sticky; top: 20px; }
       }
       .col { display: grid; gap: 18px; min-width: 0; }
@@ -167,6 +179,16 @@
       .btn-small { min-height: 42px; padding: 8px 16px; font-size: 14px; }
       .btn[disabled] { opacity: .5; cursor: not-allowed; }
       .btn-save { width: 100%; min-height: 54px; font-size: 16.5px; }
+      .btn-danger { background: var(--danger-bg); color: var(--danger-ink); }
+      .btn-danger:hover { filter: brightness(1.08); }
+      .form-actions { display: grid; gap: 10px; }
+      .btn-cancel-edit { width: 100%; min-height: 50px; }
+      .btn-cancel-edit[hidden] { display: none; }
+      .card.is-editing { border-color: var(--ember); }
+      @media (min-width: 560px) {
+        .card.is-editing .form-actions { grid-template-columns: minmax(0, 1fr) auto; }
+        .btn-cancel-edit { width: auto; min-height: 54px; }
+      }
       .error { display: none; margin: 12px 0 0; color: var(--red); font-size: 13.5px; font-weight: 600; }
       .error.show { display: block; }
       .new-name { margin-top: 10px; }
@@ -202,6 +224,7 @@
       .divide-item input:focus-visible + .pill { outline: 3px solid var(--mustard); outline-offset: 2px; }
       .divide-empty { color: var(--muted); font-size: 14px; margin: 0; }
       .divide-actions { display: flex; gap: 14px; margin-top: 8px; }
+      .divide-actions[hidden] { display: none; }
       .link-btn {
         background: none; border: 0; padding: 6px 2px; min-height: 36px;
         color: var(--ember-dark); font-weight: 700; font-size: 13.5px;
@@ -211,10 +234,10 @@
       .per-person { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
       .per-person strong { color: var(--ink); font-family: "IBM Plex Mono", monospace; font-weight: 600; }
 
-      .save-status { display: none; margin: 14px 0 0; padding: 13px 16px; border-radius: 12px; font-size: 14.5px; font-weight: 700; }
-      .save-status.show { display: block; }
-      .save-status.ok { background: var(--green-soft); color: var(--green); }
-      .save-status.warn { background: var(--ember-soft); color: var(--ember-dark); }
+      .save-status, .expense-status { display: none; margin: 14px 0 0; padding: 13px 16px; border-radius: 12px; font-size: 14.5px; font-weight: 700; }
+      .save-status.show, .expense-status.show { display: block; }
+      .save-status.ok, .expense-status.ok { background: var(--green-soft); color: var(--green); }
+      .save-status.warn, .expense-status.warn { background: var(--ember-soft); color: var(--ember-dark); }
 
       /* ---------- Saldos ---------- */
       .total-row {
@@ -284,6 +307,52 @@
         table.balances td.deve { grid-row: 3; }
       }
 
+      /* ---------- Gastos lançados ---------- */
+      .state-note.error-text { color: var(--red); font-weight: 700; }
+      .edit-note {
+        margin: 14px 0 0; padding: 12px 14px;
+        background: var(--ember-soft); color: var(--ember-dark);
+        border-radius: 12px; font-size: 14px; font-weight: 700;
+      }
+      .edit-note[hidden] { display: none; }
+      .expense-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+      .expense-list[hidden] { display: none; }
+      .expense {
+        background: var(--surface-2); border: 1px solid var(--line);
+        border-radius: 14px; padding: 14px;
+      }
+      .expense.is-editing { border-color: var(--ember); background: var(--ember-soft); }
+      .expense-main { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+      .expense-copy { min-width: 0; }
+      .expense h3 { margin: 0; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
+      .editing-badge {
+        display: inline-block; margin-left: 8px; padding: 2px 8px;
+        background: var(--charcoal); color: #f7efe6; border-radius: 999px;
+        font-size: 11px; font-weight: 800; letter-spacing: .04em;
+        text-transform: uppercase; vertical-align: 2px; white-space: nowrap;
+      }
+      .expense-meta { margin: 5px 0 0; color: var(--muted); font-size: 13.5px; overflow-wrap: anywhere; }
+      .expense-per { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+      .expense-value {
+        font-family: "IBM Plex Mono", monospace; font-size: 16px;
+        font-weight: 600; white-space: nowrap;
+      }
+      .expense-actions, .expense-confirm-actions {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px;
+      }
+      .expense-actions .btn, .expense-confirm-actions .btn { min-height: 44px; padding-inline: 12px; }
+      .btn-remove { background: var(--red-soft); color: var(--red); border: 1.5px solid transparent; }
+      .btn-remove:hover { border-color: var(--red); }
+      .expense-confirm {
+        margin-top: 12px; padding: 12px;
+        background: var(--red-soft); border-radius: 12px;
+      }
+      .expense-confirm p { margin: 0; color: var(--red); font-weight: 800; overflow-wrap: anywhere; }
+      .expense-confirm-actions { margin-top: 10px; }
+      @media (max-width: 380px) {
+        .expense-confirm-actions { grid-template-columns: 1fr; }
+      }
+
       /* ---------- Acertos ---------- */
       .settle-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
       .settle-list:empty { display: none; }
@@ -331,9 +400,9 @@
 
     <main class="wrap">
       <!-- Lançar gasto -->
-      <section class="card" aria-labelledby="h-expense">
+      <section class="card col-form" id="card-expense" aria-labelledby="h-expense">
         <h2 id="h-expense">Lançar gasto</h2>
-        <p class="hint">Carne, cerveja, carvão, gelo… um gasto de cada vez, com quem pagou e quem divide.</p>
+        <p class="hint" id="expense-hint">Carne, cerveja, carvão, gelo… um gasto de cada vez, com quem pagou e quem divide.</p>
         <form id="form-expense" novalidate>
           <div class="field">
             <label class="field-label" for="input-desc">O que foi</label>
@@ -363,7 +432,10 @@
             </div>
             <p class="per-person" id="per-person" aria-live="polite"></p>
           </div>
-          <button type="submit" class="btn btn-primary btn-save" id="btn-save">Salvar gasto</button>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary btn-save" id="btn-save">Salvar gasto</button>
+            <button type="button" class="btn btn-ghost btn-cancel-edit" id="btn-cancel-edit" hidden>Cancelar edição</button>
+          </div>
           <p class="error" id="error-expense" role="alert"></p>
           <p class="save-status" id="save-status" aria-live="polite"></p>
         </form>
@@ -416,6 +488,19 @@
           <div class="all-settled" id="all-settled" hidden>Conta zerada — ninguém deve nada a ninguém.</div>
         </section>
       </div>
+
+      <!-- Gastos lançados -->
+      <section class="card col-expenses" aria-labelledby="h-expenses">
+        <h2 id="h-expenses">Gastos lançados</h2>
+        <p class="hint" style="margin-bottom:0">Confira quem pagou e entre quem cada gasto divide. Editar ou remover recalcula saldos e acertos na hora.</p>
+
+        <p class="state-note" id="expenses-loading"><span class="spinner" aria-hidden="true"></span>Carregando gastos…</p>
+        <p class="state-note error-text" id="expenses-error" role="alert" hidden>Não consegui carregar os gastos. Confira a conexão e toque em Atualizar.</p>
+        <p class="state-note" id="expenses-empty" hidden></p>
+        <p class="edit-note" id="expenses-edit-note" hidden>Você está editando um gasto no formulário acima. Salve ou cancele a edição para gerenciar outro lançamento.</p>
+        <ul class="expense-list" id="expenses-list" hidden></ul>
+        <p class="expense-status" id="expenses-status" aria-live="polite"></p>
+      </section>
     </main>
 
     <p class="foot-note">Lançou, salvou: não precisa avisar ninguém. Quem abrir esta página vê a conta atualizada.</p>
@@ -430,18 +515,34 @@
         var participantes = [];   // nomes conhecidos (do servidor)
         var saldos = [];          // [{nome, pagou, deve, saldo}]
         var acertos = [];         // ["Edison paga R$ 100.00 para Daniel", ...]
+        var despesas = [];        // [{linha, descricao, valor, pagador, divide}]
+        var despesasDisponiveis = false;
         var total = 0;
         var carregou = false;
+        var carregamentoFalhou = false;
+        var carregandoDados = false;
         var divideState = {};     // nome -> bool (preserva desmarcações entre atualizações)
         var extrasDivide = [];    // nomes novos adicionados à divisão nesta visita
+        var editingRow = null;    // linha do gasto em edição, ou null para novo gasto
+        var editingOriginal = null;
+        var draftSnapshot = null; // rascunho de novo gasto guardado durante a edição
+        var confirmingRow = null; // linha aguardando confirmação de remoção
+        var deletingRow = null;
+        var busyAction = null;    // "add" | "update" | "delete" enquanto envia
+        var precisaAtualizar = false; // envio sem confirmação: exige Atualizar antes de repetir
+        var payerSelectTouched = false;
 
         var el = function (id) { return document.getElementById(id); };
+        var formCard = el("card-expense"), formTitle = el("h-expense"), formHint = el("expense-hint");
         var form = el("form-expense"), inputDesc = el("input-desc"), inputAmount = el("input-amount");
         var selectPayer = el("select-payer"), payerNewWrap = el("payer-new-wrap"), inputPayerNew = el("input-payer-new");
         var divideList = el("divide-list"), divideActions = el("divide-actions");
         var inputDivideNew = el("input-divide-new"), btnDivideAdd = el("btn-divide-add");
-        var perPerson = el("per-person"), btnSave = el("btn-save");
+        var perPerson = el("per-person"), btnSave = el("btn-save"), btnCancelEdit = el("btn-cancel-edit");
         var errorBox = el("error-expense"), saveStatus = el("save-status");
+        var expensesList = el("expenses-list"), expensesLoading = el("expenses-loading");
+        var expensesError = el("expenses-error"), expensesEmpty = el("expenses-empty");
+        var expensesEditNote = el("expenses-edit-note"), expensesStatus = el("expenses-status");
         var btnRefresh = el("btn-refresh"), btnCopy = el("btn-copy"), copyStatus = el("copy-status");
         var loadingNote = el("balances-loading"), errorNote = el("balances-error"), emptyNote = el("balances-empty");
         var balancesTable = el("balances-table"), balancesBody = el("balances-body");
@@ -473,6 +574,77 @@
           saveStatus.textContent = msg || "";
           saveStatus.className = "save-status" + (msg ? " show " + kind : "");
         }
+        function showExpenseStatus(msg, kind) {
+          expensesStatus.textContent = msg || "";
+          expensesStatus.className = "expense-status" + (msg ? " show " + kind : "");
+        }
+        function normalizeExpense(raw) {
+          if (!raw || typeof raw !== "object") return null;
+          var linha = Number(raw.linha);
+          if (!isFinite(linha)) return null;
+          return {
+            linha: linha,
+            descricao: cleanName(raw.descricao) || "Gasto sem descrição",
+            valor: Number(raw.valor) || 0,
+            pagador: cleanName(raw.pagador),
+            divide: Array.isArray(raw.divide) ? raw.divide.map(cleanName).filter(Boolean) : []
+          };
+        }
+        function sameDivide(a, b) {
+          if (a.length !== b.length) return false;
+          var aa = a.map(function (n) { return cleanName(n).toLowerCase(); }).sort();
+          var bb = b.map(function (n) { return cleanName(n).toLowerCase(); }).sort();
+          return aa.every(function (n, i) { return n === bb[i]; });
+        }
+        function expenseMatches(a, b) {
+          return !!a && !!b &&
+            sameName(a.descricao, b.descricao) &&
+            Math.abs((Number(a.valor) || 0) - (Number(b.valor) || 0)) < 0.005 &&
+            sameName(a.pagador, b.pagador) &&
+            sameDivide(a.divide || [], b.divide || []);
+        }
+        function findExpense(row) {
+          return despesas.filter(function (g) { return g.linha === row; })[0] || null;
+        }
+        function formatNames(names) {
+          if (!names.length) return "ninguém";
+          if (names.length === 1) return names[0];
+          if (names.length === 2) return names[0] + " e " + names[1];
+          return names.slice(0, -1).join(", ") + " e " + names[names.length - 1];
+        }
+        function amountInputValue(v) {
+          return (Number(v) || 0).toLocaleString("pt-BR", {
+            minimumFractionDigits: 2, maximumFractionDigits: 2
+          });
+        }
+        function isBusy() { return !!busyAction || carregandoDados; }
+        function updateBusyUI() {
+          btnRefresh.disabled = isBusy();
+          btnSave.disabled = !!busyAction || precisaAtualizar;
+          btnCancelEdit.disabled = !!busyAction;
+          form.setAttribute("aria-busy", busyAction ? "true" : "false");
+          expensesList.setAttribute("aria-busy", isBusy() ? "true" : "false");
+          Array.prototype.forEach.call(form.querySelectorAll("input, select, button"), function (control) {
+            if (control === btnSave) control.disabled = !!busyAction || precisaAtualizar;
+            else control.disabled = !!busyAction;
+          });
+          Array.prototype.forEach.call(expensesList.querySelectorAll("[data-expense-action]"), function (btn) {
+            btn.disabled = isBusy() || !!editingRow || precisaAtualizar;
+          });
+          if (busyAction === "update") btnSave.textContent = "Salvando alterações…";
+          else if (busyAction === "add") btnSave.textContent = "Salvando…";
+          else btnSave.textContent = editingRow ? "Salvar alterações" : "Salvar gasto";
+        }
+        function renderFormMode() {
+          var editing = !!editingRow;
+          formTitle.textContent = editing ? "Editar gasto" : "Lançar gasto";
+          formHint.textContent = editing
+            ? "Ajuste descrição, valor, quem pagou ou entre quem divide. Ao salvar, saldos e acertos recalculam para todo o grupo."
+            : "Carne, cerveja, carvão, gelo… um gasto de cada vez, com quem pagou e quem divide.";
+          btnCancelEdit.hidden = !editing;
+          formCard.classList.toggle("is-editing", editing);
+          updateBusyUI();
+        }
 
         /* ---------- Formulário: pagador e divisão ---------- */
         function knownNames() {
@@ -489,9 +661,14 @@
           });
           opts.push('<option value="' + NEW_PAYER + '">Outra pessoa (digitar nome)…</option>');
           selectPayer.innerHTML = opts.join("");
-          if (current && (current === NEW_PAYER || participantes.indexOf(current) !== -1)) {
+          if (current && participantes.indexOf(current) !== -1) {
             selectPayer.value = current;
-          } else if (!participantes.length) {
+          } else if (current === NEW_PAYER &&
+              (payerSelectTouched || inputPayerNew.value || editingRow || !participantes.length)) {
+            selectPayer.value = NEW_PAYER;
+          } else if (participantes.length) {
+            selectPayer.value = participantes[0];
+          } else {
             selectPayer.value = NEW_PAYER;
           }
           payerNewWrap.hidden = selectPayer.value !== NEW_PAYER;
@@ -499,7 +676,9 @@
         function renderDivide() {
           var names = knownNames();
           names.forEach(function (n) {
-            if (!(n in divideState)) divideState[n] = true;
+            // Editando, quem aparece depois entra desmarcado: a divisão
+            // continua sendo a do gasto até a pessoa marcar de propósito.
+            if (!(n in divideState)) divideState[n] = !editingRow;
           });
           divideActions.hidden = !names.length;
           if (!names.length) {
@@ -544,6 +723,7 @@
         }
 
         selectPayer.addEventListener("change", function () {
+          payerSelectTouched = true;
           payerNewWrap.hidden = selectPayer.value !== NEW_PAYER;
           if (!payerNewWrap.hidden) inputPayerNew.focus();
         });
@@ -571,6 +751,256 @@
           if (ev.key === "Enter") { ev.preventDefault(); btnDivideAdd.click(); }
         });
         inputAmount.addEventListener("input", updatePerPerson);
+
+        /* ---------- Gastos lançados: editar e remover ---------- */
+        function snapshotForm() {
+          return {
+            descricao: inputDesc.value,
+            valor: inputAmount.value,
+            pagador: selectPayer.value,
+            pagadorNovo: inputPayerNew.value,
+            divideNovo: inputDivideNew.value,
+            divideState: Object.assign({}, divideState),
+            extrasDivide: extrasDivide.slice()
+          };
+        }
+        function restoreFormSnapshot(snap) {
+          if (!snap) {
+            inputDesc.value = "";
+            inputAmount.value = "";
+            inputPayerNew.value = "";
+            inputDivideNew.value = "";
+            divideState = {};
+            extrasDivide = [];
+            renderPayer();
+            renderDivide();
+            return;
+          }
+          inputDesc.value = snap.descricao;
+          inputAmount.value = snap.valor;
+          inputPayerNew.value = snap.pagadorNovo;
+          inputDivideNew.value = snap.divideNovo;
+          extrasDivide = snap.extrasDivide.slice();
+          divideState = Object.assign({}, snap.divideState);
+          renderPayer();
+          if (snap.pagador === NEW_PAYER || participantes.indexOf(snap.pagador) !== -1) {
+            selectPayer.value = snap.pagador;
+          } else if (snap.pagador) {
+            selectPayer.value = NEW_PAYER;
+            inputPayerNew.value = snap.pagador;
+          }
+          payerNewWrap.hidden = selectPayer.value !== NEW_PAYER;
+          renderDivide();
+        }
+        function startEdit(row) {
+          if (isBusy() || editingRow || precisaAtualizar) return;
+          var gasto = findExpense(row);
+          if (!gasto) return;
+          draftSnapshot = snapshotForm();
+          editingRow = gasto.linha;
+          editingOriginal = {
+            linha: gasto.linha, descricao: gasto.descricao, valor: gasto.valor,
+            pagador: gasto.pagador, divide: gasto.divide.slice()
+          };
+          confirmingRow = null;
+          showError("");
+          showSaveStatus("", "");
+          showExpenseStatus("", "");
+
+          // Pagador e divisão entram na lista mesmo se ainda não forem participantes.
+          [gasto.pagador].concat(gasto.divide).forEach(function (name) {
+            if (name &&
+                !participantes.some(function (p) { return sameName(p, name); }) &&
+                !extrasDivide.some(function (p) { return sameName(p, name); })) {
+              extrasDivide.push(name);
+            }
+          });
+          divideState = {};
+          knownNames().forEach(function (name) {
+            divideState[name] = gasto.divide.some(function (n) { return sameName(n, name); });
+          });
+
+          inputDesc.value = gasto.descricao;
+          inputAmount.value = amountInputValue(gasto.valor);
+          inputDivideNew.value = "";
+          renderPayer();
+          var pagadorConhecido = participantes.filter(function (p) { return sameName(p, gasto.pagador); })[0];
+          if (pagadorConhecido) {
+            selectPayer.value = pagadorConhecido;
+            inputPayerNew.value = "";
+          } else {
+            selectPayer.value = NEW_PAYER;
+            inputPayerNew.value = gasto.pagador;
+          }
+          payerNewWrap.hidden = selectPayer.value !== NEW_PAYER;
+          renderDivide();
+          renderFormMode();
+          renderExpenses();
+
+          var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          formCard.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+          window.setTimeout(function () {
+            inputDesc.focus({ preventScroll: true });
+            inputDesc.select();
+          }, reduced ? 0 : 350);
+        }
+        function exitEdit() {
+          var row = editingRow;
+          editingRow = null;
+          editingOriginal = null;
+          restoreFormSnapshot(draftSnapshot);
+          draftSnapshot = null;
+          renderFormMode();
+          renderExpenses();
+          return row;
+        }
+        function focusExpenseButton(action, row) {
+          var btn = expensesList.querySelector(
+            '[data-expense-action="' + action + '"][data-row="' + row + '"]'
+          );
+          if (btn) btn.focus();
+        }
+        btnCancelEdit.addEventListener("click", function () {
+          if (busyAction) return;
+          var row = exitEdit();
+          showSaveStatus(precisaAtualizar
+            ? "Edição cancelada. Toque em Atualizar para confirmar o último envio antes de salvar ou remover outro gasto."
+            : "Edição cancelada. Nenhuma alteração foi salva.", "warn");
+          if (row) focusExpenseButton("edit", row);
+        });
+
+        function renderExpenses() {
+          expensesLoading.hidden = carregou || carregamentoFalhou;
+          expensesError.hidden = !(carregamentoFalhou && !carregou);
+          expensesEditNote.hidden = !editingRow;
+          var hasExpenses = carregou && despesasDisponiveis && despesas.length > 0;
+          expensesEmpty.hidden = !(carregou && (!despesasDisponiveis || !despesas.length));
+          expensesEmpty.textContent = despesasDisponiveis
+            ? "Nenhum gasto lançado ainda. Quando alguém lançar, ele aparece aqui para editar ou remover."
+            : "A lista de gastos ainda não está disponível. Toque em Atualizar para tentar de novo.";
+          expensesList.hidden = !hasExpenses;
+          if (!hasExpenses) {
+            expensesList.innerHTML = "";
+            updateBusyUI();
+            return;
+          }
+          expensesList.innerHTML = despesas.map(function (gasto) {
+            var confirming = confirmingRow === gasto.linha;
+            var deleting = deletingRow === gasto.linha;
+            var meta = (gasto.pagador ? esc(gasto.pagador) + " pagou" : "Pagador não informado") +
+              " · divide entre " + esc(formatNames(gasto.divide));
+            var per = gasto.divide.length > 1
+              ? '<p class="expense-per">' + fmt(gasto.valor / gasto.divide.length) + " para cada</p>"
+              : "";
+            var badge = editingRow === gasto.linha ? '<span class="editing-badge">Editando</span>' : "";
+            var actions;
+            if (confirming) {
+              actions =
+                '<div class="expense-confirm" role="group" aria-label="Confirmar remoção de ' + esc(gasto.descricao) + '">' +
+                  "<p>Remover ‘" + esc(gasto.descricao) + "’ de " + fmt(gasto.valor) + "?</p>" +
+                  '<div class="expense-confirm-actions">' +
+                    '<button type="button" class="btn btn-danger btn-small" data-expense-action="confirm-delete" data-row="' + gasto.linha + '">' +
+                      (deleting ? "Removendo…" : "Sim, remover") +
+                    "</button>" +
+                    '<button type="button" class="btn btn-ghost btn-small" data-expense-action="cancel-delete" data-row="' + gasto.linha + '">Cancelar</button>' +
+                  "</div>" +
+                "</div>";
+            } else {
+              actions =
+                '<div class="expense-actions">' +
+                  '<button type="button" class="btn btn-ghost btn-small" data-expense-action="edit" data-row="' + gasto.linha + '" aria-label="Editar ' + esc(gasto.descricao) + '">' +
+                    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+                    "Editar" +
+                  "</button>" +
+                  '<button type="button" class="btn btn-remove btn-small" data-expense-action="remove" data-row="' + gasto.linha + '" aria-label="Remover ' + esc(gasto.descricao) + '">' +
+                    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+                    "Remover" +
+                  "</button>" +
+                "</div>";
+            }
+            return '<li class="expense' + (editingRow === gasto.linha ? " is-editing" : "") + '">' +
+              '<div class="expense-main">' +
+                '<div class="expense-copy">' +
+                  "<h3>" + esc(gasto.descricao) + badge + "</h3>" +
+                  '<p class="expense-meta">' + meta + "</p>" + per +
+                "</div>" +
+                '<strong class="expense-value">' + fmt(gasto.valor) + "</strong>" +
+              "</div>" + actions +
+            "</li>";
+          }).join("");
+          updateBusyUI();
+        }
+
+        expensesList.addEventListener("click", function (ev) {
+          var btn = ev.target.closest("[data-expense-action]");
+          if (!btn || btn.disabled) return;
+          var row = Number(btn.getAttribute("data-row"));
+          var action = btn.getAttribute("data-expense-action");
+          if (action === "edit") {
+            startEdit(row);
+          } else if (action === "remove") {
+            if (isBusy() || editingRow || precisaAtualizar) return;
+            confirmingRow = row;
+            showExpenseStatus("", "");
+            renderExpenses();
+            focusExpenseButton("confirm-delete", row);
+          } else if (action === "cancel-delete") {
+            confirmingRow = null;
+            renderExpenses();
+            focusExpenseButton("remove", row);
+          } else if (action === "confirm-delete") {
+            deleteExpense(row);
+          }
+        });
+
+        async function deleteExpense(row) {
+          if (isBusy() || editingRow || precisaAtualizar) return;
+          var gasto = findExpense(row);
+          if (!gasto) return;
+          var totalAntes = total;
+          var qtdAntes = despesas.length;
+          var iguaisAntes = despesas.filter(function (g) { return expenseMatches(g, gasto); }).length;
+          busyAction = "delete";
+          deletingRow = row;
+          showExpenseStatus("", "");
+          renderExpenses();
+
+          var result = await postAction({ action: "delete", row: row });
+          confirmingRow = null;
+          var loaded = true;
+          try {
+            await loadData();
+          } catch (err) {
+            loaded = false;
+          }
+          busyAction = null;
+          deletingRow = null;
+
+          if (result.state === "refused" && !loaded) {
+            precisaAtualizar = true;
+            showExpenseStatus("Não consegui remover ‘" + gasto.descricao + "’ nem atualizar a lista. Toque em Atualizar antes de tentar de novo.", "warn");
+            showSaveStatus("Toque em Atualizar para recarregar a lista antes de salvar ou remover outro gasto.", "warn");
+          } else if (result.state === "refused") {
+            showExpenseStatus("Não consegui remover ‘" + gasto.descricao + "’. A lista foi atualizada; confira e tente de novo.", "warn");
+          } else if (!loaded) {
+            precisaAtualizar = true;
+            showExpenseStatus("Enviei a remoção de ‘" + gasto.descricao + "’, mas não consegui confirmar agora. Toque em Atualizar antes de remover outro gasto.", "warn");
+            showSaveStatus("Toque em Atualizar para confirmar a remoção antes de salvar outro gasto.", "warn");
+          } else {
+            var iguaisDepois = despesas.filter(function (g) { return expenseMatches(g, gasto); }).length;
+            var confirmed = result.state === "ok" ||
+              despesas.length < qtdAntes ||
+              total <= totalAntes - gasto.valor + 0.01 ||
+              iguaisDepois < iguaisAntes;
+            if (confirmed) {
+              showExpenseStatus("Gasto removido: " + gasto.descricao + " — " + fmt(gasto.valor) + ". Saldos e acertos já foram recalculados.", "ok");
+            } else {
+              showExpenseStatus("Enviei a remoção, mas ‘" + gasto.descricao + "’ ainda aparece na lista. Confira antes de tentar de novo, para não remover outro lançamento.", "warn");
+            }
+          }
+          renderExpenses();
+          updateBusyUI();
+        }
 
         /* ---------- Saldos e acertos ---------- */
         function renderResults() {
@@ -602,18 +1032,31 @@
             return '<li class="settle"><span class="arrow" aria-hidden="true">→</span><span>' + esc(a) + "</span></li>";
           }).join("") : "";
           settleEmpty.hidden = carregou && (hasSettle || saldos.length > 0);
-          settleEmpty.textContent = carregou ? "Nada para acertar por enquanto." : "Carregando acertos…";
+          settleEmpty.textContent = carregou
+            ? "Nada para acertar por enquanto."
+            : carregamentoFalhou
+              ? "Não consegui carregar os acertos. Toque em Atualizar."
+              : "Carregando acertos…";
           allSettled.hidden = !(carregou && saldos.length > 0 && !acertos.length);
 
           btnCopy.disabled = !(carregou && saldos.length > 0);
+          renderExpenses();
         }
 
-        function applyData(data) {
+        function applyData(data, options) {
+          options = options || {};
           participantes = Array.isArray(data.participantes) ? data.participantes.map(cleanName).filter(Boolean) : [];
           saldos = Array.isArray(data.saldos) ? data.saldos : [];
           acertos = Array.isArray(data.acertos) ? data.acertos.map(String) : [];
+          despesasDisponiveis = Array.isArray(data.despesas);
+          despesas = despesasDisponiveis
+            ? data.despesas.map(normalizeExpense).filter(Boolean)
+                .sort(function (a, b) { return a.linha - b.linha; })
+            : [];
           total = Number(data.total) || 0;
           carregou = true;
+          carregamentoFalhou = false;
+          precisaAtualizar = false;
           // Nomes que já entraram na conta não são mais "extras".
           extrasDivide = extrasDivide.filter(function (n) {
             return !participantes.some(function (p) { return sameName(p, n); });
@@ -621,50 +1064,87 @@
           renderPayer();
           renderDivide();
           renderResults();
+
+          // Se outra pessoa alterou/removeu o gasto em edição, a linha pode
+          // ter mudado de dono: cancela a edição em vez de salvar por cima.
+          if (editingRow && !options.skipEditCheck && despesasDisponiveis) {
+            var atual = findExpense(editingRow);
+            if (!atual || !expenseMatches(atual, editingOriginal)) {
+              exitEdit();
+              showSaveStatus("Esse gasto foi alterado ou removido por outra pessoa. Recarreguei a lista para você conferir antes de editar de novo.", "warn");
+              showExpenseStatus("A lista mudou durante a edição, então cancelei a edição para não salvar no lançamento errado.", "warn");
+            }
+          }
         }
 
-        function loadData() {
+        async function loadData(options) {
+          carregandoDados = true;
           loadingNote.hidden = carregou;
-          btnRefresh.disabled = true;
-          return fetch(ENDPOINT, { method: "GET" })
-            .then(function (r) {
-              if (!r.ok) throw new Error("HTTP " + r.status);
-              return r.json();
-            })
-            .then(function (data) {
-              if (!data || data.ok !== true) throw new Error("resposta inesperada");
-              errorNote.classList.remove("show");
-              applyData(data);
-              return data;
-            })
-            .catch(function (err) {
-              if (!carregou) {
-                errorNote.textContent = "Não consegui carregar os saldos. Confira a conexão e toque em Atualizar.";
-                errorNote.classList.add("show");
-              }
-              renderResults();
-              throw err;
-            })
-            .then(function (data) {
-              loadingNote.hidden = true;
-              btnRefresh.disabled = false;
-              return data;
-            }, function (err) {
-              loadingNote.hidden = true;
-              btnRefresh.disabled = false;
-              throw err;
-            });
+          updateBusyUI();
+          try {
+            var response = await fetch(ENDPOINT, { method: "GET" });
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            var data = await response.json();
+            if (!data || data.ok !== true) throw new Error("resposta inesperada");
+            errorNote.classList.remove("show");
+            applyData(data, options);
+            return data;
+          } catch (err) {
+            carregamentoFalhou = true;
+            if (!carregou) {
+              errorNote.textContent = "Não consegui carregar os saldos. Confira a conexão e toque em Atualizar.";
+              errorNote.classList.add("show");
+            }
+            renderResults();
+            throw err;
+          } finally {
+            carregandoDados = false;
+            loadingNote.hidden = true;
+            updateBusyUI();
+          }
         }
-        btnRefresh.addEventListener("click", function () {
-          loadData().catch(function () { /* erro já mostrado na tela */ });
+
+        async function postAction(payload) {
+          try {
+            var response = await fetch(ENDPOINT, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify(payload)
+            });
+            var data = await response.json().catch(function () { return null; });
+            if (data && data.ok === false) return { state: "refused", data: data };
+            if (data && data.ok === true) return { state: "ok", data: data };
+            return { state: "unknown", data: data };
+          } catch (err) {
+            // A leitura da resposta pode falhar mesmo com a ação gravada;
+            // quem chamou confirma recarregando o GET antes de concluir.
+            return { state: "unknown", error: err };
+          }
+        }
+        btnRefresh.addEventListener("click", async function () {
+          var aguardandoConfirmacao = precisaAtualizar;
+          var editandoAntes = editingRow;
+          try {
+            await loadData();
+            if (aguardandoConfirmacao && editingRow === editandoAntes) {
+              showSaveStatus("Lista atualizada. Confira os gastos antes de continuar.", "ok");
+              showExpenseStatus("Lista atualizada. Confira os gastos lançados.", "ok");
+            }
+          } catch (err) {
+            /* erro já mostrado na tela */
+          }
         });
 
-        /* ---------- Salvar gasto ---------- */
-        form.addEventListener("submit", function (ev) {
+        /* ---------- Salvar gasto (novo ou edição) ---------- */
+        form.addEventListener("submit", async function (ev) {
           ev.preventDefault();
+          if (busyAction || precisaAtualizar) return;
           var descricao = cleanName(inputDesc.value);
           var valor = parseAmount(inputAmount.value);
           var pagador = selectPayer.value === NEW_PAYER ? cleanName(inputPayerNew.value) : selectPayer.value;
+          // Nome já conhecido entra com a grafia cadastrada, sem duplicar pessoa.
+          var pagadorConhecido = knownNames().filter(function (n) { return sameName(n, pagador); })[0];
+          if (pagadorConhecido) pagador = pagadorConhecido;
 
           // Nome digitado no campo de divisão entra mesmo sem tocar em Adicionar.
           if (cleanName(inputDivideNew.value)) {
@@ -683,48 +1163,83 @@
           if (!divide.length) divide = [pagador];
           showError("");
           showSaveStatus("", "");
+          showExpenseStatus("", "");
 
+          var editing = !!editingRow;
+          var row = editingRow;
+          var submitted = {
+            linha: row || 0, descricao: descricao, valor: valor,
+            pagador: pagador, divide: divide.slice()
+          };
           var totalAntes = total;
-          btnSave.disabled = true;
-          btnSave.textContent = "Salvando…";
+          var qtdAntes = despesas.length;
+          busyAction = editing ? "update" : "add";
+          updateBusyUI();
+          renderExpenses();
 
-          fetch(ENDPOINT, {
-            method: "POST",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({ descricao: descricao, valor: valor, pagador: pagador, divide: divide })
-          })
-            .then(function (r) { return r.json().catch(function () { return null; }); })
-            .then(function (data) {
-              if (data && data.ok === false) throw new Error("servidor recusou");
-              return confirmSaved(descricao, valor, totalAntes);
-            })
-            .catch(function () {
-              // Leitura da resposta pode falhar por CORS mesmo com o gasto gravado:
-              // confirma recarregando os saldos antes de dizer que salvou.
-              return confirmSaved(descricao, valor, totalAntes);
-            })
-            .then(function () {
-              btnSave.disabled = false;
-              btnSave.textContent = "Salvar gasto";
-            });
-        });
+          var payload = editing
+            ? { action: "update", row: row, descricao: descricao, valor: valor, pagador: pagador, divide: divide }
+            : { descricao: descricao, valor: valor, pagador: pagador, divide: divide };
+          var result = await postAction(payload);
 
-        function confirmSaved(descricao, valor, totalAntes) {
-          return loadData().then(function (data) {
-            var novoTotal = Number(data.total) || 0;
-            if (novoTotal >= totalAntes + valor - 0.01) {
-              showSaveStatus("Gasto salvo: " + descricao + " — " + fmt(valor) + ". Já aparece nos saldos para todo o grupo.", "ok");
-              inputDesc.value = "";
-              inputAmount.value = "";
-              updatePerPerson();
-              inputDesc.focus();
+          var loaded = true;
+          try {
+            await loadData({ skipEditCheck: editing });
+          } catch (err) {
+            loaded = false;
+          }
+          busyAction = null;
+
+          if (result.state === "refused") {
+            if (!loaded) precisaAtualizar = true;
+            showSaveStatus(!loaded
+              ? "Não consegui salvar nem atualizar a lista. Toque em Atualizar antes de tentar de novo."
+              : editing
+                ? "Não consegui salvar as alterações. Confira os dados e tente de novo."
+                : "Não consegui salvar o gasto. Confira os dados e tente de novo.", "warn");
+            updateBusyUI();
+            renderExpenses();
+            return;
+          }
+          if (!loaded) {
+            precisaAtualizar = true;
+            showSaveStatus(editing
+              ? "Enviei as alterações, mas não consegui confirmar agora. Toque em Atualizar antes de salvar de novo."
+              : "Enviei o gasto, mas não consegui confirmar agora. Toque em Atualizar antes de lançar de novo, para não duplicar.", "warn");
+            updateBusyUI();
+            renderExpenses();
+            return;
+          }
+
+          if (editing) {
+            var atual = findExpense(row);
+            if (atual && expenseMatches(atual, submitted)) {
+              exitEdit();
+              showSaveStatus("Alterações salvas: " + descricao + " — " + fmt(valor) + ". Saldos, acertos e divisão já foram recalculados.", "ok");
+              showExpenseStatus("Gasto atualizado: " + descricao + " — " + fmt(valor) + ", divide entre " + formatNames(divide) + ".", "ok");
+            } else if (atual && editingOriginal && expenseMatches(atual, editingOriginal)) {
+              showSaveStatus("Enviei as alterações, mas o gasto ainda aparece como antes. Confira e tente salvar de novo.", "warn");
             } else {
-              showSaveStatus("Enviei o gasto, mas o total ainda não mudou. Toque em Atualizar para conferir antes de lançar de novo, para não duplicar.", "warn");
+              exitEdit();
+              showSaveStatus("A lista mudou enquanto você editava, então recarreguei os gastos. Confira o lançamento antes de editar de novo.", "warn");
+              showExpenseStatus("Não confirmei a edição porque a lista mudou. Confira os gastos lançados.", "warn");
             }
-          }).catch(function () {
-            showSaveStatus("Gasto enviado, mas não consegui confirmar agora. Toque em Atualizar para conferir antes de lançar de novo, para não duplicar.", "warn");
-          });
-        }
+          } else if (
+            total >= totalAntes + valor - 0.01 ||
+            (despesasDisponiveis && despesas.length > qtdAntes &&
+              despesas.some(function (g) { return expenseMatches(g, submitted); }))
+          ) {
+            showSaveStatus("Gasto salvo: " + descricao + " — " + fmt(valor) + ". Já aparece nos saldos para todo o grupo.", "ok");
+            inputDesc.value = "";
+            inputAmount.value = "";
+            updatePerPerson();
+            inputDesc.focus();
+          } else {
+            showSaveStatus("Enviei o gasto, mas o total ainda não mudou. Toque em Atualizar para conferir antes de lançar de novo, para não duplicar.", "warn");
+          }
+          updateBusyUI();
+          renderExpenses();
+        });
 
         /* ---------- Copiar resumo ---------- */
         function buildSummary() {
@@ -770,6 +1285,7 @@
         /* ---------- Início ---------- */
         renderPayer();
         renderDivide();
+        renderFormMode();
         renderResults();
         loadData().catch(function () { /* erro já mostrado na tela */ });
       })();
