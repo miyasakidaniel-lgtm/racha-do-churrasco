@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Racha do Churrasco</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f4f1ec;
+        --surface: #ffffff;
+        --surface-2: #faf7f2;
+        --ink: #211a15;
+        --muted: #6f6259;
+        --line: #e3d9cf;
+        --charcoal: #221a14;
+        --charcoal-2: #2e231b;
+        --ember: #d9480f;
+        --ember-dark: #b23a08;
+        --ember-soft: #fdeadd;
+        --mustard: #e8a13a;
+        --green: #1e7d4f;
+        --green-soft: #e2f2e8;
+        --red: #b3261e;
+        --red-soft: #fbe9e7;
+        --radius: 16px;
+        --shadow: 0 1px 2px rgba(34, 26, 20, .06), 0 8px 24px -12px rgba(34, 26, 20, .18);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #171210;
+          --surface: #221b16;
+          --surface-2: #2a211a;
+          --ink: #f3ece4;
+          --muted: #b3a294;
+          --line: #3a2e24;
+          --charcoal: #100c09;
+          --charcoal-2: #1c150f;
+          --ember: #f06423;
+          --ember-dark: #f06423;
+          --ember-soft: #3d2113;
+          --mustard: #eda93f;
+          --green: #4cc38a;
+          --green-soft: #173326;
+          --red: #f28b82;
+          --red-soft: #3a1d1a;
+          --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.6);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        font-family: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.45;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, select, input { font: inherit; color: inherit; }
+      button { cursor: pointer; }
+      :focus-visible { outline: 3px solid var(--mustard); outline-offset: 2px; border-radius: 6px; }
+
+      /* ---------- Hero ---------- */
+      .hero {
+        background:
+          repeating-linear-gradient(90deg, transparent 0 46px, rgba(255,255,255,.045) 46px 48px),
+          radial-gradient(560px 240px at 85% -40px, rgba(217,72,15,.5), transparent 65%),
+          linear-gradient(160deg, var(--charcoal-2), var(--charcoal));
+        color: #f7efe6;
+        padding: 28px 20px 30px;
+      }
+      .hero-inner { max-width: 1080px; margin: 0 auto; }
+      .hero-top { display: flex; align-items: center; gap: 12px; }
+      .flame {
+        width: 44px; height: 44px; flex: none;
+        display: grid; place-items: center;
+        background: rgba(217,72,15,.22);
+        border: 1px solid rgba(240,100,35,.45);
+        border-radius: 12px;
+      }
+      .hero h1 {
+        margin: 0;
+        font-size: clamp(26px, 5.4vw, 40px);
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        line-height: 1.08;
+      }
+      .hero p { margin: 12px 0 0; color: #d8c9b8; max-width: 580px; font-size: 15.5px; }
+      .hero-stats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+      .stat {
+        background: rgba(255,255,255,.06);
+        border: 1px solid rgba(255,255,255,.12);
+        border-radius: 12px;
+        padding: 10px 16px;
+        min-width: 132px;
+      }
+      .stat .label { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #c9b6a2; }
+      .stat .value { font-family: "IBM Plex Mono", monospace; font-size: 21px; font-weight: 600; margin-top: 2px; }
+      .live-note {
+        display: inline-flex; align-items: center; gap: 8px;
+        margin-top: 16px; font-size: 13.5px; font-weight: 700; color: #a9d8bd;
+      }
+      .live-note .dot-live { width: 9px; height: 9px; border-radius: 50%; background: #4cc38a; flex: none; }
+
+      /* ---------- Layout ---------- */
+      .wrap {
+        max-width: 1080px; margin: 0 auto;
+        padding: 22px 16px 48px;
+        display: grid; gap: 18px;
+        grid-template-columns: 1fr;
+        align-items: start;
+      }
+      @media (min-width: 900px) {
+        .wrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); padding: 28px 20px 64px; }
+        .col-results { position: sticky; top: 20px; }
+      }
+      .col { display: grid; gap: 18px; min-width: 0; }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 20px;
+      }
+      .card h2 {
+        margin: 0 0 4px; font-size: 18px; font-weight: 800; letter-spacing: -0.01em;
+        display: flex; align-items: center; gap: 10px;
+      }
+      .card .hint { margin: 0 0 16px; color: var(--muted); font-size: 13.5px; }
+      .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+      .card-head .hint { margin-bottom: 0; }
+
+      /* ---------- Forms ---------- */
+      label.field-label, span.field-label { display: block; font-size: 13px; font-weight: 700; margin: 0 0 6px; }
+      .field { margin-bottom: 16px; }
+      .row { display: flex; gap: 10px; }
+      .row > * { min-width: 0; }
+      input[type="text"], select {
+        width: 100%; min-height: 48px;
+        padding: 10px 14px;
+        background: var(--surface-2);
+        border: 1.5px solid var(--line);
+        border-radius: 12px;
+        font-size: 16px;
+      }
+      input::placeholder { color: var(--muted); opacity: .75; }
+      input:focus, select:focus { border-color: var(--ember); outline: none; box-shadow: 0 0 0 3px var(--ember-soft); }
+      .btn {
+        min-height: 48px; padding: 10px 20px;
+        border: 0; border-radius: 12px;
+        font-weight: 800; font-size: 15px;
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        text-decoration: none; white-space: nowrap;
+        transition: filter .15s ease, transform .05s ease, opacity .15s ease;
+      }
+      .btn:active { transform: translateY(1px); }
+      .btn-primary { background: var(--ember); color: #fff; }
+      .btn-primary:hover { filter: brightness(1.08); }
+      .btn-ghost { background: var(--surface-2); border: 1.5px solid var(--line); color: var(--ink); }
+      .btn-ghost:hover { border-color: var(--muted); }
+      .btn-small { min-height: 42px; padding: 8px 16px; font-size: 14px; }
+      .btn[disabled] { opacity: .5; cursor: not-allowed; }
+      .btn-save { width: 100%; min-height: 54px; font-size: 16.5px; }
+      .error { display: none; margin: 12px 0 0; color: var(--red); font-size: 13.5px; font-weight: 600; }
+      .error.show { display: block; }
+      .new-name { margin-top: 10px; }
+      .new-name[hidden] { display: none; }
+
+      /* ---------- Divide entre (checkboxes) ---------- */
+      .divide-list { display: flex; flex-wrap: wrap; gap: 8px; }
+      .divide-item { position: relative; }
+      .divide-item input {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        margin: 0; opacity: 0; cursor: pointer;
+      }
+      .divide-item .pill {
+        display: inline-flex; align-items: center; gap: 8px;
+        min-height: 44px; padding: 8px 16px 8px 12px;
+        border-radius: 999px; border: 1.5px solid var(--line);
+        background: var(--surface-2); color: var(--muted);
+        font-weight: 700; font-size: 14.5px;
+        transition: background .12s ease, border-color .12s ease, color .12s ease;
+      }
+      .divide-item .box {
+        width: 20px; height: 20px; flex: none;
+        border: 2px solid var(--line); border-radius: 6px;
+        display: grid; place-items: center;
+        color: transparent; background: var(--surface);
+      }
+      .divide-item input:checked + .pill {
+        background: var(--ember-soft); border-color: var(--ember); color: var(--ink);
+      }
+      .divide-item input:checked + .pill .box {
+        background: var(--ember); border-color: var(--ember); color: #fff;
+      }
+      .divide-item input:focus-visible + .pill { outline: 3px solid var(--mustard); outline-offset: 2px; }
+      .divide-empty { color: var(--muted); font-size: 14px; margin: 0; }
+      .divide-actions { display: flex; gap: 14px; margin-top: 8px; }
+      .link-btn {
+        background: none; border: 0; padding: 6px 2px; min-height: 36px;
+        color: var(--ember-dark); font-weight: 700; font-size: 13.5px;
+        text-decoration: underline; text-underline-offset: 3px;
+      }
+      .add-person { margin-top: 12px; }
+      .per-person { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+      .per-person strong { color: var(--ink); font-family: "IBM Plex Mono", monospace; font-weight: 600; }
+
+      .save-status { display: none; margin: 14px 0 0; padding: 13px 16px; border-radius: 12px; font-size: 14.5px; font-weight: 700; }
+      .save-status.show { display: block; }
+      .save-status.ok { background: var(--green-soft); color: var(--green); }
+      .save-status.warn { background: var(--ember-soft); color: var(--ember-dark); }
+
+      /* ---------- Saldos ---------- */
+      .total-row {
+        display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+        background: var(--surface-2); border: 1px solid var(--line);
+        border-radius: 14px; padding: 14px 16px; margin: 16px 0;
+      }
+      .total-row .label { font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+      .total-row .value { font-family: "IBM Plex Mono", monospace; font-size: 24px; font-weight: 600; white-space: nowrap; }
+      .state-note { color: var(--muted); font-size: 14.5px; margin: 16px 0 0; }
+      .state-note[hidden] { display: none; }
+      .state-error {
+        display: none; margin: 16px 0 0; padding: 14px 16px;
+        background: var(--red-soft); color: var(--red);
+        border-radius: 12px; font-size: 14.5px; font-weight: 700;
+      }
+      .state-error.show { display: block; }
+      .spinner {
+        display: inline-block; width: 15px; height: 15px; vertical-align: -2px; margin-right: 8px;
+        border: 2.5px solid var(--line); border-top-color: var(--ember);
+        border-radius: 50%; animation: spin .8s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+
+      table.balances { width: 100%; border-collapse: collapse; }
+      table.balances th {
+        text-align: right; font-size: 11.5px; font-weight: 800;
+        letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
+        padding: 0 2px 8px;
+      }
+      table.balances th:first-child { text-align: left; }
+      table.balances td {
+        padding: 11px 2px; border-top: 1px solid var(--line);
+        text-align: right; font-family: "IBM Plex Mono", monospace;
+        font-size: 15px; font-weight: 500; white-space: nowrap;
+      }
+      table.balances td.name {
+        text-align: left; font-family: "Archivo", sans-serif;
+        font-weight: 700; font-size: 15.5px; white-space: normal; overflow-wrap: anywhere;
+      }
+      table.balances td.saldo { font-weight: 600; }
+      table.balances td.saldo small {
+        display: block; font-family: "Archivo", sans-serif;
+        font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
+      }
+      .pos { color: var(--green); }
+      .neg { color: var(--red); }
+      .zero { color: var(--muted); }
+
+      @media (max-width: 560px) {
+        table.balances thead { display: none; }
+        table.balances tr {
+          display: grid; grid-template-columns: 1fr auto;
+          column-gap: 14px; padding: 10px 0;
+          border-top: 1px solid var(--line);
+        }
+        table.balances td { border-top: 0; padding: 1px 0; }
+        table.balances td.name { grid-column: 1; grid-row: 1; }
+        table.balances td.saldo { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 16px; }
+        table.balances td.pagou, table.balances td.deve {
+          grid-column: 1; text-align: left;
+          font-family: "Archivo", sans-serif; font-size: 13px; color: var(--muted);
+        }
+        table.balances td.pagou::before { content: "pagou "; }
+        table.balances td.deve::before { content: "parte dele(a): "; }
+        table.balances td.pagou { grid-row: 2; }
+        table.balances td.deve { grid-row: 3; }
+      }
+
+      /* ---------- Acertos ---------- */
+      .settle-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+      .settle-list:empty { display: none; }
+      .settle {
+        display: flex; align-items: center; gap: 10px;
+        background: var(--surface-2); border: 1px solid var(--line);
+        border-radius: 14px; padding: 13px 16px;
+        font-size: 15px; overflow-wrap: anywhere;
+      }
+      .settle .arrow { color: var(--ember); font-weight: 900; flex: none; }
+      .all-settled {
+        background: var(--green-soft); color: var(--green);
+        border-radius: 14px; padding: 16px; margin-top: 14px;
+        font-weight: 800; text-align: center; font-size: 15.5px;
+      }
+      .all-settled[hidden] { display: none; }
+      .share-row { margin-top: 18px; }
+      .share-row .btn { width: 100%; }
+      .status { min-height: 22px; margin: 10px 0 0; font-size: 13.5px; font-weight: 700; color: var(--green); text-align: center; }
+      .foot-note { text-align: center; color: var(--muted); font-size: 13px; padding: 0 20px 36px; margin: 0; }
+
+      @media (prefers-reduced-motion: reduce) {
+        * { transition: none !important; }
+        .spinner { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="hero">
+      <div class="hero-inner">
+        <div class="hero-top">
+          <span class="flame" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2.5c.8 3.2-.6 4.9-2 6.5C8.7 10.5 7.5 12 7.5 14a4.5 4.5 0 0 0 9 0c0-1.2-.5-2.2-1.1-3.2-.3 1-.9 1.7-1.9 2.1.4-3.4-.3-7.2-1.5-10.4Z" fill="#f06423"/><path d="M12 21.5a6.5 6.5 0 0 1-6.5-6.5c0-2.4 1.3-4.3 2.6-5.9C9.5 7.4 11 5.5 10.8 2.8c2.9 1.9 4.4 4.6 4.2 7.6.7-.5 1.3-1.3 1.7-2.4 1.1 1.7 1.8 3.6 1.8 5.6A6.5 6.5 0 0 1 12 21.5Z" stroke="#eda93f" stroke-width="1.4" stroke-linejoin="round"/></svg>
+          </span>
+          <h1>Racha do churrasco</h1>
+        </div>
+        <p>Lance cada gasto aqui mesmo: ele fica salvo na hora e todo mundo que abrir esta página vê os mesmos saldos e quem acerta com quem.</p>
+        <div class="hero-stats" aria-live="polite">
+          <div class="stat"><div class="label">Total do churrasco</div><div class="value" id="stat-total">—</div></div>
+          <div class="stat"><div class="label">Participantes</div><div class="value" id="stat-people">—</div></div>
+        </div>
+        <span class="live-note"><span class="dot-live" aria-hidden="true"></span> Compartilhado · salvou, todo o grupo vê</span>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <!-- Lançar gasto -->
+      <section class="card" aria-labelledby="h-expense">
+        <h2 id="h-expense">Lançar gasto</h2>
+        <p class="hint">Carne, cerveja, carvão, gelo… um gasto de cada vez, com quem pagou e quem divide.</p>
+        <form id="form-expense" novalidate>
+          <div class="field">
+            <label class="field-label" for="input-desc">O que foi</label>
+            <input type="text" id="input-desc" placeholder="Ex.: Picanha e linguiça" autocomplete="off" maxlength="80" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="input-amount">Valor (R$)</label>
+            <input type="text" id="input-amount" placeholder="0,00" inputmode="decimal" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="select-payer">Quem pagou</label>
+            <select id="select-payer"></select>
+            <div class="new-name" id="payer-new-wrap" hidden>
+              <input type="text" id="input-payer-new" placeholder="Nome de quem pagou" autocomplete="off" maxlength="40" aria-label="Nome de quem pagou" />
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label" id="divide-label">Divide entre</span>
+            <div class="divide-list" id="divide-list" role="group" aria-labelledby="divide-label"></div>
+            <div class="divide-actions" id="divide-actions" hidden>
+              <button type="button" class="link-btn" id="btn-divide-all">Todos</button>
+              <button type="button" class="link-btn" id="btn-divide-none">Ninguém</button>
+            </div>
+            <div class="row add-person">
+              <input type="text" id="input-divide-new" placeholder="Adicionar pessoa à divisão" autocomplete="off" maxlength="40" aria-label="Adicionar pessoa à divisão" />
+              <button type="button" class="btn btn-ghost" id="btn-divide-add">Adicionar</button>
+            </div>
+            <p class="per-person" id="per-person" aria-live="polite"></p>
+          </div>
+          <button type="submit" class="btn btn-primary btn-save" id="btn-save">Salvar gasto</button>
+          <p class="error" id="error-expense" role="alert"></p>
+          <p class="save-status" id="save-status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <!-- Saldos e acertos -->
+      <div class="col col-results">
+        <section class="card" aria-labelledby="h-balances">
+          <div class="card-head">
+            <div>
+              <h2 id="h-balances">Saldos</h2>
+              <p class="hint">Verde recebe de volta; vermelho ainda deve.</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-small" id="btn-refresh">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 3v5h-5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Atualizar
+            </button>
+          </div>
+
+          <div class="total-row">
+            <span class="label">Total</span>
+            <span class="value" id="total-value">—</span>
+          </div>
+
+          <p class="state-note" id="balances-loading"><span class="spinner" aria-hidden="true"></span>Carregando saldos…</p>
+          <p class="state-error" id="balances-error" role="alert"></p>
+          <p class="state-note" id="balances-empty" hidden>Nenhum gasto lançado ainda. Lance o primeiro gasto ao lado — os nomes entram automaticamente na conta.</p>
+
+          <table class="balances" id="balances-table" hidden>
+            <thead>
+              <tr><th scope="col">Participante</th><th scope="col">Pagou</th><th scope="col">Deve</th><th scope="col">Saldo</th></tr>
+            </thead>
+            <tbody id="balances-body"></tbody>
+          </table>
+
+          <div class="share-row">
+            <button type="button" class="btn btn-ghost" id="btn-copy" disabled>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2" stroke="currentColor" stroke-width="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="2"/></svg>
+              Copiar resumo para o WhatsApp
+            </button>
+          </div>
+          <p class="status" id="copy-status" aria-live="polite"></p>
+        </section>
+
+        <section class="card" aria-labelledby="h-settle">
+          <h2 id="h-settle">Quem paga quem</h2>
+          <p class="hint" style="margin-bottom:0">As transferências para zerar a conta, já calculadas.</p>
+          <ul class="settle-list" id="settle-list"></ul>
+          <p class="state-note" id="settle-empty">Nada para acertar por enquanto.</p>
+          <div class="all-settled" id="all-settled" hidden>Conta zerada — ninguém deve nada a ninguém.</div>
+        </section>
+      </div>
+    </main>
+
+    <p class="foot-note">Lançou, salvou: não precisa avisar ninguém. Quem abrir esta página vê a conta atualizada.</p>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var ENDPOINT = "https://script.google.com/macros/s/AKfycbyAjdvlsTLuwxSMVk0OiOATKgZi4HGFxb6aNWO6WX6i-1T7YlXHmKxh1llyChBZGLSO/exec";
+        var NEW_PAYER = "__novo__";
+
+        var participantes = [];   // nomes conhecidos (do servidor)
+        var saldos = [];          // [{nome, pagou, deve, saldo}]
+        var acertos = [];         // ["Edison paga R$ 100.00 para Daniel", ...]
+        var total = 0;
+        var carregou = false;
+        var divideState = {};     // nome -> bool (preserva desmarcações entre atualizações)
+        var extrasDivide = [];    // nomes novos adicionados à divisão nesta visita
+
+        var el = function (id) { return document.getElementById(id); };
+        var form = el("form-expense"), inputDesc = el("input-desc"), inputAmount = el("input-amount");
+        var selectPayer = el("select-payer"), payerNewWrap = el("payer-new-wrap"), inputPayerNew = el("input-payer-new");
+        var divideList = el("divide-list"), divideActions = el("divide-actions");
+        var inputDivideNew = el("input-divide-new"), btnDivideAdd = el("btn-divide-add");
+        var perPerson = el("per-person"), btnSave = el("btn-save");
+        var errorBox = el("error-expense"), saveStatus = el("save-status");
+        var btnRefresh = el("btn-refresh"), btnCopy = el("btn-copy"), copyStatus = el("copy-status");
+        var loadingNote = el("balances-loading"), errorNote = el("balances-error"), emptyNote = el("balances-empty");
+        var balancesTable = el("balances-table"), balancesBody = el("balances-body");
+        var settleList = el("settle-list"), settleEmpty = el("settle-empty"), allSettled = el("all-settled");
+
+        var brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+        function fmt(v) { return brl.format(Number(v) || 0); }
+        function esc(s) {
+          return String(s).replace(/[&<>"']/g, function (c) {
+            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+          });
+        }
+        function cleanName(s) { return String(s || "").trim().replace(/\s+/g, " "); }
+        function sameName(a, b) { return cleanName(a).toLowerCase() === cleanName(b).toLowerCase(); }
+        function parseAmount(str) {
+          if (!str) return null;
+          var s = String(str).trim().replace(/^R\$\s*/i, "").replace(/\s/g, "");
+          if (!s) return null;
+          if (s.indexOf(",") !== -1) s = s.replace(/\./g, "").replace(",", ".");
+          if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+          var v = parseFloat(s);
+          return v > 0 ? Math.round(v * 100) / 100 : null;
+        }
+        function showError(msg) {
+          errorBox.textContent = msg || "";
+          errorBox.classList.toggle("show", !!msg);
+        }
+        function showSaveStatus(msg, kind) {
+          saveStatus.textContent = msg || "";
+          saveStatus.className = "save-status" + (msg ? " show " + kind : "");
+        }
+
+        /* ---------- Formulário: pagador e divisão ---------- */
+        function knownNames() {
+          var names = participantes.slice();
+          extrasDivide.forEach(function (n) {
+            if (!names.some(function (x) { return sameName(x, n); })) names.push(n);
+          });
+          return names;
+        }
+        function renderPayer() {
+          var current = selectPayer.value;
+          var opts = participantes.map(function (n) {
+            return '<option value="' + esc(n) + '">' + esc(n) + "</option>";
+          });
+          opts.push('<option value="' + NEW_PAYER + '">Outra pessoa (digitar nome)…</option>');
+          selectPayer.innerHTML = opts.join("");
+          if (current && (current === NEW_PAYER || participantes.indexOf(current) !== -1)) {
+            selectPayer.value = current;
+          } else if (!participantes.length) {
+            selectPayer.value = NEW_PAYER;
+          }
+          payerNewWrap.hidden = selectPayer.value !== NEW_PAYER;
+        }
+        function renderDivide() {
+          var names = knownNames();
+          names.forEach(function (n) {
+            if (!(n in divideState)) divideState[n] = true;
+          });
+          divideActions.hidden = !names.length;
+          if (!names.length) {
+            divideList.innerHTML = '<p class="divide-empty">Ninguém cadastrado ainda. Adicione quem divide abaixo — ou deixe vazio para dividir só entre quem for lançado neste gasto.</p>';
+          } else {
+            divideList.innerHTML = names.map(function (n) {
+              var on = !!divideState[n];
+              return '<label class="divide-item">' +
+                '<input type="checkbox" data-divide="' + esc(n) + '"' + (on ? " checked" : "") + " />" +
+                '<span class="pill"><span class="box" aria-hidden="true">' +
+                  '<svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 9.5 18 20 6.5" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+                "</span>" + esc(n) + "</span></label>";
+            }).join("");
+          }
+          updatePerPerson();
+        }
+        function selectedDivide() {
+          return knownNames().filter(function (n) { return divideState[n]; });
+        }
+        function updatePerPerson() {
+          var v = parseAmount(inputAmount.value);
+          var n = selectedDivide().length;
+          if (v && n > 0) {
+            perPerson.innerHTML = "Dá <strong>" + fmt(v / n) + "</strong> para cada um dos " + n + (n === 1 ? " selecionado" : " selecionados") + ".";
+          } else {
+            perPerson.textContent = "";
+          }
+        }
+        function addDivideName(raw) {
+          var name = cleanName(raw);
+          if (!name) return null;
+          var existing = knownNames().filter(function (n) { return sameName(n, name); })[0];
+          if (existing) {
+            divideState[existing] = true;
+            renderDivide();
+            return existing;
+          }
+          extrasDivide.push(name);
+          divideState[name] = true;
+          renderDivide();
+          return name;
+        }
+
+        selectPayer.addEventListener("change", function () {
+          payerNewWrap.hidden = selectPayer.value !== NEW_PAYER;
+          if (!payerNewWrap.hidden) inputPayerNew.focus();
+        });
+        divideList.addEventListener("change", function (ev) {
+          var box = ev.target.closest("[data-divide]");
+          if (!box) return;
+          divideState[box.getAttribute("data-divide")] = box.checked;
+          updatePerPerson();
+        });
+        el("btn-divide-all").addEventListener("click", function () {
+          knownNames().forEach(function (n) { divideState[n] = true; });
+          renderDivide();
+        });
+        el("btn-divide-none").addEventListener("click", function () {
+          knownNames().forEach(function (n) { divideState[n] = false; });
+          renderDivide();
+        });
+        btnDivideAdd.addEventListener("click", function () {
+          if (!cleanName(inputDivideNew.value)) { inputDivideNew.focus(); return; }
+          addDivideName(inputDivideNew.value);
+          inputDivideNew.value = "";
+          inputDivideNew.focus();
+        });
+        inputDivideNew.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter") { ev.preventDefault(); btnDivideAdd.click(); }
+        });
+        inputAmount.addEventListener("input", updatePerPerson);
+
+        /* ---------- Saldos e acertos ---------- */
+        function renderResults() {
+          el("stat-total").textContent = carregou ? fmt(total) : "—";
+          el("stat-people").textContent = carregou ? String(participantes.length) : "—";
+          el("total-value").textContent = carregou ? fmt(total) : "—";
+
+          var hasData = carregou && saldos.length > 0;
+          emptyNote.hidden = !(carregou && !saldos.length);
+          balancesTable.hidden = !hasData;
+          if (hasData) {
+            balancesBody.innerHTML = saldos.map(function (s) {
+              var saldo = Number(s.saldo) || 0;
+              var cls = saldo > 0.004 ? "pos" : (saldo < -0.004 ? "neg" : "zero");
+              var label = saldo > 0.004 ? "recebe" : (saldo < -0.004 ? "deve" : "zerado");
+              return "<tr>" +
+                '<td class="name">' + esc(s.nome) + "</td>" +
+                '<td class="pagou">' + fmt(s.pagou) + "</td>" +
+                '<td class="deve">' + fmt(s.deve) + "</td>" +
+                '<td class="saldo ' + cls + '">' + fmt(Math.abs(saldo)) + "<small>" + label + "</small></td>" +
+              "</tr>";
+            }).join("");
+          } else {
+            balancesBody.innerHTML = "";
+          }
+
+          var hasSettle = carregou && acertos.length > 0;
+          settleList.innerHTML = hasSettle ? acertos.map(function (a) {
+            return '<li class="settle"><span class="arrow" aria-hidden="true">→</span><span>' + esc(a) + "</span></li>";
+          }).join("") : "";
+          settleEmpty.hidden = carregou && (hasSettle || saldos.length > 0);
+          settleEmpty.textContent = carregou ? "Nada para acertar por enquanto." : "Carregando acertos…";
+          allSettled.hidden = !(carregou && saldos.length > 0 && !acertos.length);
+
+          btnCopy.disabled = !(carregou && saldos.length > 0);
+        }
+
+        function applyData(data) {
+          participantes = Array.isArray(data.participantes) ? data.participantes.map(cleanName).filter(Boolean) : [];
+          saldos = Array.isArray(data.saldos) ? data.saldos : [];
+          acertos = Array.isArray(data.acertos) ? data.acertos.map(String) : [];
+          total = Number(data.total) || 0;
+          carregou = true;
+          // Nomes que já entraram na conta não são mais "extras".
+          extrasDivide = extrasDivide.filter(function (n) {
+            return !participantes.some(function (p) { return sameName(p, n); });
+          });
+          renderPayer();
+          renderDivide();
+          renderResults();
+        }
+
+        function loadData() {
+          loadingNote.hidden = carregou;
+          btnRefresh.disabled = true;
+          return fetch(ENDPOINT, { method: "GET" })
+            .then(function (r) {
+              if (!r.ok) throw new Error("HTTP " + r.status);
+              return r.json();
+            })
+            .then(function (data) {
+              if (!data || data.ok !== true) throw new Error("resposta inesperada");
+              errorNote.classList.remove("show");
+              applyData(data);
+              return data;
+            })
+            .catch(function (err) {
+              if (!carregou) {
+                errorNote.textContent = "Não consegui carregar os saldos. Confira a conexão e toque em Atualizar.";
+                errorNote.classList.add("show");
+              }
+              renderResults();
+              throw err;
+            })
+            .then(function (data) {
+              loadingNote.hidden = true;
+              btnRefresh.disabled = false;
+              return data;
+            }, function (err) {
+              loadingNote.hidden = true;
+              btnRefresh.disabled = false;
+              throw err;
+            });
+        }
+        btnRefresh.addEventListener("click", function () {
+          loadData().catch(function () { /* erro já mostrado na tela */ });
+        });
+
+        /* ---------- Salvar gasto ---------- */
+        form.addEventListener("submit", function (ev) {
+          ev.preventDefault();
+          var descricao = cleanName(inputDesc.value);
+          var valor = parseAmount(inputAmount.value);
+          var pagador = selectPayer.value === NEW_PAYER ? cleanName(inputPayerNew.value) : selectPayer.value;
+
+          // Nome digitado no campo de divisão entra mesmo sem tocar em Adicionar.
+          if (cleanName(inputDivideNew.value)) {
+            addDivideName(inputDivideNew.value);
+            inputDivideNew.value = "";
+          }
+          var divide = selectedDivide();
+
+          if (!descricao) { showError("Diga o que foi o gasto (ex.: carne, cerveja, carvão)."); inputDesc.focus(); return; }
+          if (!valor) { showError("Informe um valor válido, maior que zero (ex.: 85,90)."); inputAmount.focus(); return; }
+          if (!pagador) { showError("Informe quem pagou."); inputPayerNew.focus(); return; }
+          if (!divide.length && participantes.length) {
+            showError("Marque pelo menos uma pessoa em “Divide entre”.");
+            return;
+          }
+          if (!divide.length) divide = [pagador];
+          showError("");
+          showSaveStatus("", "");
+
+          var totalAntes = total;
+          btnSave.disabled = true;
+          btnSave.textContent = "Salvando…";
+
+          fetch(ENDPOINT, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ descricao: descricao, valor: valor, pagador: pagador, divide: divide })
+          })
+            .then(function (r) { return r.json().catch(function () { return null; }); })
+            .then(function (data) {
+              if (data && data.ok === false) throw new Error("servidor recusou");
+              return confirmSaved(descricao, valor, totalAntes);
+            })
+            .catch(function () {
+              // Leitura da resposta pode falhar por CORS mesmo com o gasto gravado:
+              // confirma recarregando os saldos antes de dizer que salvou.
+              return confirmSaved(descricao, valor, totalAntes);
+            })
+            .then(function () {
+              btnSave.disabled = false;
+              btnSave.textContent = "Salvar gasto";
+            });
+        });
+
+        function confirmSaved(descricao, valor, totalAntes) {
+          return loadData().then(function (data) {
+            var novoTotal = Number(data.total) || 0;
+            if (novoTotal >= totalAntes + valor - 0.01) {
+              showSaveStatus("Gasto salvo: " + descricao + " — " + fmt(valor) + ". Já aparece nos saldos para todo o grupo.", "ok");
+              inputDesc.value = "";
+              inputAmount.value = "";
+              updatePerPerson();
+              inputDesc.focus();
+            } else {
+              showSaveStatus("Enviei o gasto, mas o total ainda não mudou. Toque em Atualizar para conferir antes de lançar de novo, para não duplicar.", "warn");
+            }
+          }).catch(function () {
+            showSaveStatus("Gasto enviado, mas não consegui confirmar agora. Toque em Atualizar para conferir antes de lançar de novo, para não duplicar.", "warn");
+          });
+        }
+
+        /* ---------- Copiar resumo ---------- */
+        function buildSummary() {
+          var lines = ["*Racha do churrasco*", "Total: " + fmt(total), "", "*Saldos*"];
+          saldos.forEach(function (s) {
+            var saldo = Number(s.saldo) || 0;
+            if (saldo > 0.004) lines.push("• " + s.nome + " recebe " + fmt(saldo));
+            else if (saldo < -0.004) lines.push("• " + s.nome + " deve " + fmt(-saldo));
+            else lines.push("• " + s.nome + " zerado");
+          });
+          lines.push("", "*Quem paga quem*");
+          if (acertos.length) {
+            acertos.forEach(function (a) { lines.push("• " + a); });
+          } else {
+            lines.push("Conta zerada — ninguém deve nada.");
+          }
+          return lines.join("\n");
+        }
+        btnCopy.addEventListener("click", function () {
+          var text = buildSummary();
+          function done() {
+            copyStatus.textContent = "Resumo copiado. Cole no grupo do WhatsApp.";
+            setTimeout(function () { copyStatus.textContent = ""; }, 3500);
+          }
+          function fallback() {
+            var ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand("copy"); done(); }
+            catch (err) { copyStatus.textContent = "Não consegui copiar automaticamente."; }
+            document.body.removeChild(ta);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, fallback);
+          } else {
+            fallback();
+          }
+        });
+
+        /* ---------- Início ---------- */
+        renderPayer();
+        renderDivide();
+        renderResults();
+        loadData().catch(function () { /* erro já mostrado na tela */ });
+      })();
+    </script>
+  </body>
+</html>
