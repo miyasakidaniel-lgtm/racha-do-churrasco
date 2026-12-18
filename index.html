@@ -354,8 +354,33 @@
       }
 
       /* ---------- Acertos ---------- */
+      .settle-summary {
+        margin: 14px 0 0; padding: 12px 14px;
+        background: var(--green-soft); color: var(--green);
+        border-radius: 12px; font-size: 14px; font-weight: 700;
+      }
+      .settle-summary[hidden] { display: none; }
       .settle-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
       .settle-list:empty { display: none; }
+      .settle-group {
+        background: var(--surface-2); border: 1px solid var(--line);
+        border-radius: 14px; padding: 13px 16px;
+      }
+      .settle-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+      .settle-from { font-weight: 800; font-size: 15.5px; overflow-wrap: anywhere; }
+      .settle-count {
+        flex: none; font-size: 11.5px; font-weight: 800;
+        letter-spacing: .04em; text-transform: uppercase;
+        color: var(--ember-dark); background: var(--ember-soft);
+        border-radius: 999px; padding: 3px 10px; white-space: nowrap;
+      }
+      .settle-rows { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+      .settle-rows li { display: flex; align-items: baseline; gap: 10px; font-size: 15px; }
+      .settle-rows .arrow { color: var(--ember); font-weight: 900; flex: none; }
+      .settle-rows .to { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+      .settle-rows .amt {
+        font-family: "IBM Plex Mono", monospace; font-weight: 600; white-space: nowrap;
+      }
       .settle {
         display: flex; align-items: center; gap: 10px;
         background: var(--surface-2); border: 1px solid var(--line);
@@ -482,7 +507,8 @@
 
         <section class="card" aria-labelledby="h-settle">
           <h2 id="h-settle">Quem paga quem</h2>
-          <p class="hint" style="margin-bottom:0">As transferências para zerar a conta, já calculadas.</p>
+          <p class="hint" style="margin-bottom:0">Saldos líquidos compensados entre si, agrupados por quem envia — sem pagar gasto por gasto.</p>
+          <p class="settle-summary" id="settle-summary" hidden></p>
           <ul class="settle-list" id="settle-list"></ul>
           <p class="state-note" id="settle-empty">Nada para acertar por enquanto.</p>
           <div class="all-settled" id="all-settled" hidden>Conta zerada — ninguém deve nada a ninguém.</div>
@@ -514,7 +540,9 @@
 
         var participantes = [];   // nomes conhecidos (do servidor)
         var saldos = [];          // [{nome, pagou, deve, saldo}]
-        var acertos = [];         // ["Edison paga R$ 100.00 para Daniel", ...]
+        var acertos = [];         // ["Edison paga R$ 100.00 para Daniel", ...] (lista do servidor, reserva)
+        var transferencias = null; // [{de, para, centavos}] calculadas dos saldos; null = usar a lista do servidor
+        var transferenciasExatas = false; // true quando a busca provou o menor número possível
         var despesas = [];        // [{linha, descricao, valor, pagador, divide}]
         var despesasDisponiveis = false;
         var total = 0;
@@ -547,6 +575,7 @@
         var loadingNote = el("balances-loading"), errorNote = el("balances-error"), emptyNote = el("balances-empty");
         var balancesTable = el("balances-table"), balancesBody = el("balances-body");
         var settleList = el("settle-list"), settleEmpty = el("settle-empty"), allSettled = el("all-settled");
+        var settleSummary = el("settle-summary");
 
         var brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
         function fmt(v) { return brl.format(Number(v) || 0); }
@@ -1002,6 +1031,137 @@
           updateBusyUI();
         }
 
+        /* ---------- Acertos: menor número de transferências ----------
+           Compensa os saldos líquidos entre si (em centavos) em vez de
+           repassar gasto por gasto. Um grupo de k pessoas cujos saldos
+           somam zero se resolve em k-1 transferências, então a partição
+           em mais grupos de soma zero dá o menor total de Pix possível —
+           e, com isso, o menor número de envios por pessoa. A busca é
+           exata até 21 saldos não zerados (o grupo comporta 20); acima
+           disso cai para o guloso maior devedor -> maior credor, que
+           nunca passa de n-1 transferências. */
+        function partitionZeroSum(people) {
+          var n = people.length;
+          var size = 1 << n;
+          var sums = new Int32Array(size);
+          var popcounts = new Uint8Array(size);
+          for (var i = 0; i < n; i++) {
+            var bit = 1 << i;
+            for (var mask = 0; mask < bit; mask++) {
+              sums[mask | bit] = sums[mask] + people[i].cents;
+              popcounts[mask | bit] = popcounts[mask] + 1;
+            }
+          }
+          var memo = {};
+          function solve(mask) {
+            if (!mask) return { count: 0, groups: [] };
+            if (memo[mask]) return memo[mask];
+            var lowBit = mask & -mask;
+            var rest0 = mask ^ lowBit;
+            var candidates = [];
+            for (var subRest = rest0; ; subRest = (subRest - 1) & rest0) {
+              var sub = subRest | lowBit;
+              if (subRest && sums[sub] === 0) candidates.push(sub);
+              if (!subRest) break;
+            }
+            // Grupos menores primeiro: acham o ótimo cedo e podam o resto.
+            candidates.sort(function (a, b) { return popcounts[a] - popcounts[b]; });
+            var upper = Math.floor(popcounts[mask] / 2);
+            var best = null;
+            for (var i = 0; i < candidates.length; i++) {
+              var rest = mask ^ candidates[i];
+              // Candidatos em ordem crescente de tamanho: o teto do resto
+              // só diminui daqui em diante, então dá para parar.
+              if (best && 1 + Math.floor(popcounts[rest] / 2) <= best.count) break;
+              var tail = solve(rest);
+              if (!best || tail.count + 1 > best.count) {
+                best = { count: tail.count + 1, groups: [candidates[i]].concat(tail.groups) };
+                if (best.count >= upper) break;
+              }
+            }
+            memo[mask] = best;
+            return best;
+          }
+          return solve(size - 1).groups.map(function (groupMask) {
+            var idxs = [];
+            for (var i = 0; i < n; i++) if (groupMask & (1 << i)) idxs.push(i);
+            return idxs;
+          });
+        }
+        function settleGroup(people, idxs, transfers) {
+          var creditors = [], debtors = [];
+          idxs.forEach(function (i) {
+            if (people[i].cents > 0) creditors.push({ nome: people[i].nome, amt: people[i].cents });
+            else debtors.push({ nome: people[i].nome, amt: -people[i].cents });
+          });
+          while (creditors.length && debtors.length) {
+            // Par exato primeiro: devedor e credor zeram com um envio só.
+            var ci = -1, di = -1;
+            for (var d = 0; d < debtors.length && ci < 0; d++) {
+              for (var c = 0; c < creditors.length; c++) {
+                if (debtors[d].amt === creditors[c].amt) { di = d; ci = c; break; }
+              }
+            }
+            if (ci < 0) {
+              ci = 0; di = 0;
+              creditors.forEach(function (p, i) { if (p.amt > creditors[ci].amt) ci = i; });
+              debtors.forEach(function (p, i) { if (p.amt > debtors[di].amt) di = i; });
+            }
+            var amt = Math.min(debtors[di].amt, creditors[ci].amt);
+            transfers.push({ de: debtors[di].nome, para: creditors[ci].nome, centavos: amt });
+            debtors[di].amt -= amt;
+            creditors[ci].amt -= amt;
+            if (!debtors[di].amt) debtors.splice(di, 1);
+            if (!creditors[ci].amt) creditors.splice(ci, 1);
+          }
+        }
+        function computeSettlements(saldos) {
+          var people = [];
+          saldos.forEach(function (s) {
+            var cents = Math.round((Number(s.saldo) || 0) * 100);
+            if (cents !== 0) people.push({ nome: s.nome, cents: cents });
+          });
+          if (!people.length) return { transfers: [], exact: true };
+          var sum = people.reduce(function (acc, p) { return acc + p.cents; }, 0);
+          // Arredondar cada saldo para centavos desloca a soma em no
+          // máximo meio centavo por pessoa. Acima disso os saldos não
+          // fecham entre si: devolve null e a tela usa a lista do servidor.
+          if (Math.abs(sum) > Math.ceil(people.length / 2)) return null;
+          if (sum !== 0) {
+            var biggest = people[0];
+            people.forEach(function (p) {
+              if (Math.abs(p.cents) > Math.abs(biggest.cents)) biggest = p;
+            });
+            biggest.cents -= sum;
+            people = people.filter(function (p) { return p.cents !== 0; });
+            if (!people.length) return { transfers: [], exact: true };
+          }
+          var exact = people.length <= 21;
+          var groups = exact
+            ? partitionZeroSum(people)
+            : [people.map(function (_, i) { return i; })];
+          var transfers = [];
+          groups.forEach(function (idxs) { settleGroup(people, idxs, transfers); });
+          return { transfers: transfers, exact: exact };
+        }
+        function groupTransfers(transfers) {
+          var order = [], bySender = {};
+          transfers.forEach(function (t) {
+            if (!bySender[t.de]) { bySender[t.de] = []; order.push(t.de); }
+            bySender[t.de].push(t);
+          });
+          return order.map(function (nome) {
+            var envios = bySender[nome].slice().sort(function (a, b) { return b.centavos - a.centavos; });
+            return {
+              nome: nome,
+              envios: envios,
+              total: envios.reduce(function (acc, t) { return acc + t.centavos; }, 0)
+            };
+          }).sort(function (a, b) {
+            return b.total - a.total || a.nome.localeCompare(b.nome, "pt-BR");
+          });
+        }
+
         /* ---------- Saldos e acertos ---------- */
         function renderResults() {
           el("stat-total").textContent = carregou ? fmt(total) : "—";
@@ -1027,17 +1187,57 @@
             balancesBody.innerHTML = "";
           }
 
-          var hasSettle = carregou && acertos.length > 0;
-          settleList.innerHTML = hasSettle ? acertos.map(function (a) {
-            return '<li class="settle"><span class="arrow" aria-hidden="true">→</span><span>' + esc(a) + "</span></li>";
-          }).join("") : "";
-          settleEmpty.hidden = carregou && (hasSettle || saldos.length > 0);
-          settleEmpty.textContent = carregou
-            ? "Nada para acertar por enquanto."
-            : carregamentoFalhou
+          var hasSettle = carregou && (transferencias
+            ? transferencias.length > 0
+            : acertos.length > 0);
+          var settled = carregou && saldos.length > 0 && !!transferencias && !transferencias.length;
+          if (carregou && transferencias && transferencias.length) {
+            var groups = groupTransfers(transferencias);
+            var maxEnvios = groups.reduce(function (acc, g) {
+              return Math.max(acc, g.envios.length);
+            }, 0);
+            settleSummary.hidden = false;
+            settleSummary.textContent =
+              transferencias.length + (transferencias.length === 1 ? " transferência" : " transferências") +
+              " no total" +
+              (transferenciasExatas ? " — o menor número possível para zerar a conta" : "") +
+              ". " +
+              (maxEnvios === 1
+                ? "Ninguém envia mais de uma vez."
+                : "Ninguém envia mais de " + maxEnvios + " vezes.");
+            settleList.innerHTML = groups.map(function (g) {
+              return '<li class="settle-group">' +
+                '<div class="settle-head">' +
+                  '<span class="settle-from">' + esc(g.nome) + " envia</span>" +
+                  '<span class="settle-count">' + g.envios.length +
+                    (g.envios.length === 1 ? " envio" : " envios") + "</span>" +
+                "</div>" +
+                '<ul class="settle-rows">' + g.envios.map(function (t) {
+                  return '<li><span class="arrow" aria-hidden="true">→</span>' +
+                    '<span class="to">' + esc(t.para) + "</span>" +
+                    '<strong class="amt">' + fmt(t.centavos / 100) + "</strong></li>";
+                }).join("") + "</ul>" +
+              "</li>";
+            }).join("");
+          } else if (hasSettle) {
+            // Reserva: saldos não fecharam, mostra a lista vinda do servidor.
+            settleSummary.hidden = true;
+            settleList.innerHTML = acertos.map(function (a) {
+              return '<li class="settle"><span class="arrow" aria-hidden="true">→</span><span>' + esc(a) + "</span></li>";
+            }).join("");
+          } else {
+            settleSummary.hidden = true;
+            settleList.innerHTML = "";
+          }
+          settleEmpty.hidden = hasSettle || settled;
+          settleEmpty.textContent = !carregou
+            ? carregamentoFalhou
               ? "Não consegui carregar os acertos. Toque em Atualizar."
-              : "Carregando acertos…";
-          allSettled.hidden = !(carregou && saldos.length > 0 && !acertos.length);
+              : "Carregando acertos…"
+            : saldos.length
+              ? "Não consegui calcular os acertos a partir dos saldos. Toque em Atualizar."
+              : "Nada para acertar por enquanto.";
+          allSettled.hidden = !settled;
 
           btnCopy.disabled = !(carregou && saldos.length > 0);
           renderExpenses();
@@ -1048,6 +1248,9 @@
           participantes = Array.isArray(data.participantes) ? data.participantes.map(cleanName).filter(Boolean) : [];
           saldos = Array.isArray(data.saldos) ? data.saldos : [];
           acertos = Array.isArray(data.acertos) ? data.acertos.map(String) : [];
+          var computed = computeSettlements(saldos);
+          transferencias = computed ? computed.transfers : null;
+          transferenciasExatas = computed ? computed.exact : false;
           despesasDisponiveis = Array.isArray(data.despesas);
           despesas = despesasDisponiveis
             ? data.despesas.map(normalizeExpense).filter(Boolean)
@@ -1251,7 +1454,15 @@
             else lines.push("• " + s.nome + " zerado");
           });
           lines.push("", "*Quem paga quem*");
-          if (acertos.length) {
+          if (transferencias && transferencias.length) {
+            lines.push("(" + transferencias.length +
+              (transferencias.length === 1 ? " transferência" : " transferências") + " no total)");
+            groupTransfers(transferencias).forEach(function (g) {
+              g.envios.forEach(function (t) {
+                lines.push("• " + t.de + " → " + t.para + ": " + fmt(t.centavos / 100));
+              });
+            });
+          } else if (!transferencias && acertos.length) {
             acertos.forEach(function (a) { lines.push("• " + a); });
           } else {
             lines.push("Conta zerada — ninguém deve nada.");
