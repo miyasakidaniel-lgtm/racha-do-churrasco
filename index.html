@@ -1189,11 +1189,16 @@
           groups.forEach(function (idxs) { settleGroup(people, idxs, transfers); });
           return { transfers: transfers, exact: exact };
         }
-        /* ---------- Pix registrados: abate dos saldos ----------
-           Um Pix de A para B move os dois saldos: A deve menos (ou passa
-           a receber) e B recebe menos. Recalcular as transferências sobre
-           os saldos abatidos trata pagamento parcial, gasto novo depois
-           do Pix e até pagamento a maior, sem cobrar ninguém duas vezes. */
+        /* ---------- Pix registrados: abate das transferências ----------
+           Os pares "quem paga quem" são calculados uma vez, dos saldos
+           dos gastos, e não mudam quando um Pix entra: o Pix abate o
+           envio correspondente (mesmo pagador e recebedor) e o resto
+           continua igual, para ninguém pagar para a pessoa errada
+           depois de a lista já ter sido combinada. Pagamento parcial
+           reduz o envio; Pix que não casa com nenhum envio (gasto novo
+           depois do Pix, pagamento a maior ou para outra pessoa) vira
+           saldo residual, resolvido com o menor número de envios
+           extras, sem cobrar ninguém duas vezes. */
         function applyPayments(saldos, pagamentos) {
           var cents = {};
           saldos.forEach(function (s) {
@@ -1210,6 +1215,93 @@
           return Object.keys(cents).map(function (nome) {
             return { nome: nome, saldo: cents[nome] / 100 };
           });
+        }
+        function computeRemaining(saldos, pagamentos) {
+          var base = computeSettlements(saldos);
+          if (!base) return null;
+          var remaining = base.transfers.map(function (t) {
+            return { de: t.de, para: t.para, centavos: t.centavos };
+          });
+          (pagamentos || []).forEach(function (p) {
+            var valor = Math.round(Number(p.centavos) || 0);
+            if (!valor || !p.pagador || !p.recebedor || p.pagador === p.recebedor) return;
+            for (var i = 0; i < remaining.length && valor > 0; i++) {
+              var t = remaining[i];
+              if (t.de === p.pagador && t.para === p.recebedor && t.centavos > 0) {
+                var abate = Math.min(t.centavos, valor);
+                t.centavos -= abate;
+                valor -= abate;
+              }
+            }
+          });
+          remaining = remaining.filter(function (t) { return t.centavos > 0; });
+          // Resíduo: saldos após os Pix menos o que os envios restantes cobrem.
+          var adjusted = applyPayments(saldos, pagamentos);
+          var residual = {};
+          adjusted.forEach(function (s) {
+            residual[s.nome] = Math.round((Number(s.saldo) || 0) * 100);
+          });
+          remaining.forEach(function (t) {
+            residual[t.de] = (residual[t.de] || 0) + t.centavos;
+            residual[t.para] = (residual[t.para] || 0) - t.centavos;
+          });
+          var residualList = Object.keys(residual)
+            .filter(function (nome) { return residual[nome] !== 0; })
+            .map(function (nome) { return { nome: nome, saldo: residual[nome] / 100 }; });
+          var exact = base.exact;
+          if (residualList.length) {
+            var extra = computeSettlements(residualList);
+            if (!extra) return null;
+            extra.transfers.forEach(function (t) {
+              var same = remaining.filter(function (r) {
+                return r.de === t.de && r.para === t.para;
+              })[0];
+              if (same) same.centavos += t.centavos;
+              else remaining.push({ de: t.de, para: t.para, centavos: t.centavos });
+            });
+            // Colapsa cadeias A->B->C em A->C e cancela pares opostos:
+            // os saldos líquidos não mudam e ninguém faz envio de ida
+            // e volta por causa de um Pix fora da lista.
+            var changed = true, guard = 0;
+            while (changed && guard++ < 1000) {
+              changed = false;
+              for (var a = 0; a < remaining.length && !changed; a++) {
+                for (var b = 0; b < remaining.length; b++) {
+                  if (a === b) continue;
+                  var t1 = remaining[a], t2 = remaining[b];
+                  if (t1.de === t2.para && t1.para === t2.de) {
+                    var amtOpp = Math.min(t1.centavos, t2.centavos);
+                    t1.centavos -= amtOpp;
+                    t2.centavos -= amtOpp;
+                    remaining = remaining.filter(function (r) { return r.centavos > 0; });
+                    changed = true;
+                    break;
+                  }
+                  if (t1.para === t2.de && t1.de !== t2.para) {
+                    var amt = Math.min(t1.centavos, t2.centavos);
+                    t1.centavos -= amt;
+                    t2.centavos -= amt;
+                    var direct = remaining.filter(function (r) {
+                      return r.de === t1.de && r.para === t2.para && r.centavos > 0;
+                    })[0];
+                    if (direct) direct.centavos += amt;
+                    else remaining.push({ de: t1.de, para: t2.para, centavos: amt });
+                    remaining = remaining.filter(function (r) { return r.centavos > 0; });
+                    changed = true;
+                    break;
+                  }
+                }
+              }
+            }
+            exact = false;
+          } else {
+            // Sem resíduo, os restantes são um subconjunto da lista
+            // mínima original. Só chama de "menor número possível" se
+            // nenhum recálculo dos saldos abatidos faria menos envios.
+            var recalculo = computeSettlements(adjusted);
+            exact = base.exact && !!recalculo && recalculo.transfers.length === remaining.length;
+          }
+          return { transfers: remaining, exact: exact };
         }
         function totalPagamentosCentavos(pagamentos) {
           return (pagamentos || []).reduce(function (acc, p) {
@@ -1418,12 +1510,14 @@
                   linha: Number(p.linha) || 0,
                   pagador: cleanName(p.pagador || ""),
                   recebedor: cleanName(p.recebedor || ""),
-                  centavos: Math.round((Number(p.valor) || 0) * 100),
+                  centavos: p.centavos != null
+                    ? Math.round(Number(p.centavos) || 0)
+                    : Math.round((Number(p.valor) || 0) * 100),
                   quando: String(p.quando || "")
                 };
               }).filter(function (p) { return p.linha && p.pagador && p.recebedor && p.centavos > 0; })
             : [];
-          var computed = computeSettlements(applyPayments(saldos, pagamentos));
+          var computed = computeRemaining(saldos, pagamentos);
           transferencias = computed ? computed.transfers : null;
           transferenciasExatas = computed ? computed.exact : false;
           despesasDisponiveis = Array.isArray(data.despesas);
