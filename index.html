@@ -394,6 +394,39 @@
         font-weight: 800; text-align: center; font-size: 15.5px;
       }
       .all-settled[hidden] { display: none; }
+      .settle-rows li { flex-wrap: wrap; }
+      .btn-paid {
+        flex: none; min-height: 36px; padding: 6px 12px; font-size: 13px;
+        background: var(--green-soft); color: var(--green);
+        border: 1.5px solid var(--green); border-radius: 999px; font-weight: 800; cursor: pointer;
+      }
+      .btn-paid:hover { filter: brightness(.97); }
+      .btn-paid:disabled { opacity: .55; cursor: default; }
+      .pay-confirm {
+        flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+        background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px;
+        font-size: 13.5px; font-weight: 700;
+      }
+      .paid-title { margin: 18px 0 0; font-size: 14px; font-weight: 800; }
+      .paid-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+      .paid-list li {
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+        background: var(--green-soft); border-radius: 10px; padding: 8px 12px; font-size: 14px;
+      }
+      .paid-list .who { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+      .paid-list .when { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+      .btn-undo {
+        flex: none; min-height: 32px; padding: 4px 10px; font-size: 12.5px;
+        background: transparent; color: var(--green); border: 1.5px solid var(--green);
+        border-radius: 999px; font-weight: 800; cursor: pointer;
+      }
+      .pay-status { min-height: 20px; margin: 10px 0 0; font-size: 13.5px; font-weight: 700; text-align: center; }
+      .pay-status.ok { color: var(--green); }
+      .pay-status.warn { color: var(--ember-dark); }
+      .mock-banner {
+        background: #fff3cd; color: #664d03; border: 1.5px dashed #664d03;
+        border-radius: 12px; padding: 10px 14px; margin: 0 0 14px; font-weight: 800; font-size: 14px;
+      }
       .share-row { margin-top: 18px; }
       .share-row .btn { width: 100%; }
       .status { min-height: 22px; margin: 10px 0 0; font-size: 13.5px; font-weight: 700; color: var(--green); text-align: center; }
@@ -507,11 +540,16 @@
 
         <section class="card" aria-labelledby="h-settle">
           <h2 id="h-settle">Quem paga quem</h2>
-          <p class="hint" style="margin-bottom:0">Saldos líquidos compensados entre si, agrupados por quem envia — sem pagar gasto por gasto.</p>
+          <p class="hint" style="margin-bottom:0">Saldos líquidos compensados entre si, agrupados por quem envia — sem pagar gasto por gasto. Fez o Pix? Toque em “Já paguei” no seu envio: ele sai da lista para todo mundo.</p>
           <p class="settle-summary" id="settle-summary" hidden></p>
           <ul class="settle-list" id="settle-list"></ul>
           <p class="state-note" id="settle-empty">Nada para acertar por enquanto.</p>
           <div class="all-settled" id="all-settled" hidden>Conta zerada — ninguém deve nada a ninguém.</div>
+          <div id="paid-wrap" hidden>
+            <h3 class="paid-title">Pix já registrados</h3>
+            <ul class="paid-list" id="paid-list"></ul>
+          </div>
+          <p class="pay-status" id="pay-status" aria-live="polite"></p>
         </section>
       </div>
 
@@ -543,6 +581,12 @@
         var acertos = [];         // ["Edison paga R$ 100.00 para Daniel", ...] (lista do servidor, reserva)
         var transferencias = null; // [{de, para, centavos}] calculadas dos saldos; null = usar a lista do servidor
         var transferenciasExatas = false; // true quando a busca provou o menor número possível
+        var pagamentos = [];      // [{linha, pagador, recebedor, centavos, quando}] Pix registrados
+        var pagamentosDisponiveis = false; // backend novo responde com a lista
+        var confirmingPay = null; // "de|para|centavos" aguardando confirmação
+        var confirmingUnpay = null; // linha aguardando confirmação de desfazer
+        var busyPay = false;
+        var MOCK = (typeof window !== "undefined" && window.__RACHA_MOCK__) || null;
         var despesas = [];        // [{linha, descricao, valor, pagador, divide}]
         var despesasDisponiveis = false;
         var total = 0;
@@ -576,6 +620,7 @@
         var balancesTable = el("balances-table"), balancesBody = el("balances-body");
         var settleList = el("settle-list"), settleEmpty = el("settle-empty"), allSettled = el("all-settled");
         var settleSummary = el("settle-summary");
+        var paidWrap = el("paid-wrap"), paidList = el("paid-list"), payStatus = el("pay-status");
 
         var brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
         function fmt(v) { return brl.format(Number(v) || 0); }
@@ -1144,6 +1189,33 @@
           groups.forEach(function (idxs) { settleGroup(people, idxs, transfers); });
           return { transfers: transfers, exact: exact };
         }
+        /* ---------- Pix registrados: abate dos saldos ----------
+           Um Pix de A para B move os dois saldos: A deve menos (ou passa
+           a receber) e B recebe menos. Recalcular as transferências sobre
+           os saldos abatidos trata pagamento parcial, gasto novo depois
+           do Pix e até pagamento a maior, sem cobrar ninguém duas vezes. */
+        function applyPayments(saldos, pagamentos) {
+          var cents = {};
+          saldos.forEach(function (s) {
+            cents[s.nome] = Math.round((Number(s.saldo) || 0) * 100);
+          });
+          (pagamentos || []).forEach(function (p) {
+            var valor = Math.round(Number(p.centavos) || 0);
+            if (!valor || !p.pagador || !p.recebedor || p.pagador === p.recebedor) return;
+            if (!(p.pagador in cents)) cents[p.pagador] = 0;
+            if (!(p.recebedor in cents)) cents[p.recebedor] = 0;
+            cents[p.pagador] += valor;
+            cents[p.recebedor] -= valor;
+          });
+          return Object.keys(cents).map(function (nome) {
+            return { nome: nome, saldo: cents[nome] / 100 };
+          });
+        }
+        function totalPagamentosCentavos(pagamentos) {
+          return (pagamentos || []).reduce(function (acc, p) {
+            return acc + (Math.round(Number(p.centavos) || 0) || 0);
+          }, 0);
+        }
         function groupTransfers(transfers) {
           var order = [], bySender = {};
           transfers.forEach(function (t) {
@@ -1199,7 +1271,10 @@
             settleSummary.hidden = false;
             settleSummary.textContent =
               transferencias.length + (transferencias.length === 1 ? " transferência" : " transferências") +
-              " no total" +
+              (pagamentos.length ? " restantes" : " no total") +
+              (pagamentos.length
+                ? " · " + pagamentos.length + (pagamentos.length === 1 ? " Pix já registrado (" : " Pix já registrados (") + fmt(totalPagamentosCentavos(pagamentos) / 100) + " abatidos)"
+                : "") +
               (transferenciasExatas ? " — o menor número possível para zerar a conta" : "") +
               ". " +
               (maxEnvios === 1
@@ -1213,9 +1288,18 @@
                     (g.envios.length === 1 ? " envio" : " envios") + "</span>" +
                 "</div>" +
                 '<ul class="settle-rows">' + g.envios.map(function (t) {
+                  var key = t.de + "|" + t.para + "|" + t.centavos;
+                  var confirmando = confirmingPay === key;
+                  var botao = !pagamentosDisponiveis ? "" : confirmando
+                    ? '<span class="pay-confirm" role="group" aria-label="Confirmar Pix de ' + esc(t.de) + " para " + esc(t.para) + '">' +
+                        "<span>Você é " + esc(t.de) + " e já fez o Pix de " + fmt(t.centavos / 100) + " para " + esc(t.para) + "?</span>" +
+                        '<button type="button" class="btn-paid" data-pay-action="confirm" data-key="' + esc(key) + '"' + (busyPay ? " disabled" : "") + ">" + (busyPay ? "Registrando…" : "Sim, já paguei") + "</button>" +
+                        '<button type="button" class="btn-undo" data-pay-action="cancel" data-key="' + esc(key) + '">Cancelar</button>' +
+                      "</span>"
+                    : '<button type="button" class="btn-paid" data-pay-action="ask" data-key="' + esc(key) + '"' + (busyPay ? " disabled" : "") + ' aria-label="Marcar Pix de ' + esc(t.de) + " para " + esc(t.para) + ' como pago">Já paguei</button>';
                   return '<li><span class="arrow" aria-hidden="true">→</span>' +
                     '<span class="to">' + esc(t.para) + "</span>" +
-                    '<strong class="amt">' + fmt(t.centavos / 100) + "</strong></li>";
+                    '<strong class="amt">' + fmt(t.centavos / 100) + "</strong>" + botao + "</li>";
                 }).join("") + "</ul>" +
               "</li>";
             }).join("");
@@ -1238,17 +1322,108 @@
               ? "Não consegui calcular os acertos a partir dos saldos. Toque em Atualizar."
               : "Nada para acertar por enquanto.";
           allSettled.hidden = !settled;
+          if (settled && pagamentos.length) {
+            allSettled.textContent = "Conta zerada — todos os Pix foram registrados. 🎉";
+          }
+          renderPayments();
 
           btnCopy.disabled = !(carregou && saldos.length > 0);
           renderExpenses();
         }
+
+        function renderPayments() {
+          var show = carregou && pagamentosDisponiveis && pagamentos.length > 0;
+          paidWrap.hidden = !show;
+          if (!show) { paidList.innerHTML = ""; return; }
+          paidList.innerHTML = pagamentos.map(function (p) {
+            var confirmando = confirmingUnpay === p.linha;
+            var acao = confirmando
+              ? '<span class="pay-confirm" role="group" aria-label="Confirmar desfazer Pix de ' + esc(p.pagador) + '">' +
+                  "<span>Desfazer este registro?</span>" +
+                  '<button type="button" class="btn-paid" data-pay-action="confirm-unpay" data-row="' + p.linha + '"' + (busyPay ? " disabled" : "") + ">" + (busyPay ? "Desfazendo…" : "Sim, desfazer") + "</button>" +
+                  '<button type="button" class="btn-undo" data-pay-action="cancel-unpay" data-row="' + p.linha + '">Cancelar</button>' +
+                "</span>"
+              : '<button type="button" class="btn-undo" data-pay-action="ask-unpay" data-row="' + p.linha + '"' + (busyPay ? " disabled" : "") + ' aria-label="Desfazer Pix de ' + esc(p.pagador) + " para " + esc(p.recebedor) + '">Desfazer</button>';
+            return "<li>" +
+              '<span class="who">✓ ' + esc(p.pagador) + " → " + esc(p.recebedor) + " · " + fmt(p.centavos / 100) + "</span>" +
+              (p.quando ? '<span class="when">' + esc(p.quando) + "</span>" : "") +
+              acao +
+            "</li>";
+          }).join("");
+        }
+        function showPayStatus(text, kind) {
+          payStatus.textContent = text || "";
+          payStatus.className = "pay-status" + (kind ? " " + kind : "");
+        }
+        async function registerPayment(action, payload, okText) {
+          busyPay = true;
+          renderResults();
+          var result = await postAction(payload);
+          var loaded = true;
+          try { await loadData(); } catch (err) { loaded = false; }
+          busyPay = false;
+          confirmingPay = null;
+          confirmingUnpay = null;
+          if (result.state === "ok" && loaded) {
+            showPayStatus(okText, "ok");
+          } else if (result.state === "refused") {
+            showPayStatus("Não consegui registrar. Confira os nomes e tente de novo.", "warn");
+          } else {
+            showPayStatus("Enviei, mas não confirmei o registro. Toque em Atualizar e confira a lista antes de repetir.", "warn");
+          }
+          renderResults();
+        }
+        document.addEventListener("click", function (ev) {
+          var btn = ev.target.closest ? ev.target.closest("[data-pay-action]") : null;
+          if (!btn || busyPay) return;
+          var action = btn.getAttribute("data-pay-action");
+          if (action === "ask") {
+            confirmingPay = btn.getAttribute("data-key");
+            confirmingUnpay = null;
+            showPayStatus("", "");
+            renderResults();
+          } else if (action === "cancel") {
+            confirmingPay = null;
+            renderResults();
+          } else if (action === "confirm") {
+            var parts = String(btn.getAttribute("data-key") || "").split("|");
+            if (parts.length !== 3) return;
+            registerPayment("pay",
+              { action: "pay", pagador: parts[0], recebedor: parts[1], valor: Number(parts[2]) / 100 },
+              "Pix registrado: " + parts[0] + " → " + parts[1] + ". Obrigado!");
+          } else if (action === "ask-unpay") {
+            confirmingUnpay = Number(btn.getAttribute("data-row"));
+            confirmingPay = null;
+            showPayStatus("", "");
+            renderResults();
+          } else if (action === "cancel-unpay") {
+            confirmingUnpay = null;
+            renderResults();
+          } else if (action === "confirm-unpay") {
+            registerPayment("unpay",
+              { action: "unpay", row: Number(btn.getAttribute("data-row")) },
+              "Registro desfeito. O envio voltou para a lista.");
+          }
+        });
 
         function applyData(data, options) {
           options = options || {};
           participantes = Array.isArray(data.participantes) ? data.participantes.map(cleanName).filter(Boolean) : [];
           saldos = Array.isArray(data.saldos) ? data.saldos : [];
           acertos = Array.isArray(data.acertos) ? data.acertos.map(String) : [];
-          var computed = computeSettlements(saldos);
+          pagamentosDisponiveis = Array.isArray(data.pagamentos);
+          pagamentos = pagamentosDisponiveis
+            ? data.pagamentos.map(function (p) {
+                return {
+                  linha: Number(p.linha) || 0,
+                  pagador: cleanName(p.pagador || ""),
+                  recebedor: cleanName(p.recebedor || ""),
+                  centavos: Math.round((Number(p.valor) || 0) * 100),
+                  quando: String(p.quando || "")
+                };
+              }).filter(function (p) { return p.linha && p.pagador && p.recebedor && p.centavos > 0; })
+            : [];
+          var computed = computeSettlements(applyPayments(saldos, pagamentos));
           transferencias = computed ? computed.transfers : null;
           transferenciasExatas = computed ? computed.exact : false;
           despesasDisponiveis = Array.isArray(data.despesas);
@@ -1281,6 +1456,15 @@
         }
 
         async function loadData(options) {
+          if (MOCK) {
+            carregandoDados = true;
+            updateBusyUI();
+            await new Promise(function (r) { setTimeout(r, 120); });
+            carregandoDados = false;
+            applyData(JSON.parse(JSON.stringify(MOCK.state)), options);
+            updateBusyUI();
+            return MOCK.state;
+          }
           carregandoDados = true;
           loadingNote.hidden = carregou;
           updateBusyUI();
@@ -1308,6 +1492,23 @@
         }
 
         async function postAction(payload) {
+          if (MOCK) {
+            await new Promise(function (r) { setTimeout(r, 200); });
+            if (payload.action === "pay") {
+              var agora = new Date();
+              var hh = String(agora.getHours()).padStart(2, "0") + ":" + String(agora.getMinutes()).padStart(2, "0");
+              MOCK.state.pagamentos.push({
+                linha: MOCK.nextRow++, pagador: payload.pagador, recebedor: payload.recebedor,
+                valor: payload.valor, quando: hh
+              });
+              return { state: "ok", data: { ok: true } };
+            }
+            if (payload.action === "unpay") {
+              MOCK.state.pagamentos = MOCK.state.pagamentos.filter(function (p) { return p.linha !== payload.row; });
+              return { state: "ok", data: { ok: true } };
+            }
+            return { state: "refused", data: { ok: false } };
+          }
           try {
             var response = await fetch(ENDPOINT, {
               method: "POST",
@@ -1456,7 +1657,8 @@
           lines.push("", "*Quem paga quem*");
           if (transferencias && transferencias.length) {
             lines.push("(" + transferencias.length +
-              (transferencias.length === 1 ? " transferência" : " transferências") + " no total)");
+              (transferencias.length === 1 ? " transferência" : " transferências") +
+              (pagamentos.length ? " restantes)" : " no total)"));
             groupTransfers(transferencias).forEach(function (g) {
               g.envios.forEach(function (t) {
                 lines.push("• " + t.de + " → " + t.para + ": " + fmt(t.centavos / 100));
@@ -1466,6 +1668,12 @@
             acertos.forEach(function (a) { lines.push("• " + a); });
           } else {
             lines.push("Conta zerada — ninguém deve nada.");
+          }
+          if (pagamentos.length) {
+            lines.push("", "*Pix já registrados*");
+            pagamentos.forEach(function (p) {
+              lines.push("✓ " + p.pagador + " → " + p.recebedor + ": " + fmt(p.centavos / 100));
+            });
           }
           return lines.join("\n");
         }
